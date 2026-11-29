@@ -15,7 +15,7 @@ const fields = {
   ai: ['goal', 'context', 'instructions']
 };
 const importFields = {
-  students: ['name', 'registration', 'className'],
+  students: ['name'],
   professionals: ['name', 'email', 'className', 'subject'],
   grades: ['registration', 'className', 'subject', 'year', 'trimester', 'grade']
 };
@@ -62,6 +62,9 @@ function syncForm(form) {
   const kind = form.dataset.form;
   for (const name of fields[kind] || []) required(form, name);
   if (kind === 'import-map') for (const name of importFields[form.dataset.importKind] || []) required(form, name);
+  if (kind === 'import-map' && form.dataset.importKind === 'students') {
+    required(form, 'defaultClassId', form.elements.namedItem('className').value === '');
+  }
   if (kind === 'attendance') {
     for (const input of form.querySelectorAll('input[name^="why-"]')) {
       const id = input.name.slice(4);

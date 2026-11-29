@@ -8,8 +8,9 @@ export async function readFileText(file){
    const text=pages.join('\n\n');if(text.trim().length<20)throw Error('Este PDF parece digitalizado como imagem. Não há OCR local nesta versão. Use uma versão com texto selecionável ou transcreva os dados para conferência.');return text;
   }finally{if(doc)await doc.destroy();else if(task)await task.destroy();}
  }
+ if(ext==='odt'){const {readOdt}=await import('./odf.mjs');return readOdt(file);}
  if(ext==='docx'){const zip=await window.JSZip.loadAsync(file);if(Object.values(zip.files).reduce((n,f)=>n+(f._data?.uncompressedSize||0),0)>25000000)throw Error('Documento muito grande. Separe em partes.');const xml=await zip.file('word/document.xml')?.async('string');if(!xml)throw Error('DOCX inválido.');const d=new DOMParser().parseFromString(xml,'application/xml');if(d.querySelector('parsererror'))throw Error('Não foi possível ler este DOCX.');const text=[...d.getElementsByTagName('w:p')].map(p=>[...p.getElementsByTagName('w:t')].map(t=>t.textContent).join('')).join('\n');if(text.length>100000)throw Error('Texto muito extenso. Separe o documento em partes.');return text;}
- if(ext==='xlsx'){const {readWorkbook}=await import('/import.mjs');const tabs=await readWorkbook(file);const text=tabs.map(s=>s.name+'\n'+s.rows.map(r=>r.join(' | ')).join('\n')).join('\n\n');if(text.length>100000)throw Error('Texto muito extenso. Separe a planilha em partes.');return text;}
- if(!['txt','md','csv','json'].includes(ext))throw Error('Use PDF, DOCX, XLSX, TXT, MD, CSV ou JSON.');
- const text=await file.text();if(text.length>100000)throw Error('Texto muito extenso. Limite: 100.000 caracteres.');return text;
+ if(['xlsx','ods'].includes(ext)){const {readWorkbook}=await import('/import.mjs');const tabs=await readWorkbook(file);const text=tabs.map(s=>s.name+'\n'+s.rows.map(r=>r.join(' | ')).join('\n')).join('\n\n');if(text.length>100000)throw Error('Texto muito extenso. Separe a planilha em partes.');return text;}
+ if(!['txt','md','csv','json'].includes(ext))throw Error('Use PDF, DOCX, ODT, XLSX, ODS, TXT, MD, CSV ou JSON.');
+ const {readListText}=await import('./import.mjs');const text=await readListText(file);if(text.length>100000)throw Error('Texto muito extenso. Limite: 100.000 caracteres.');return text;
 }

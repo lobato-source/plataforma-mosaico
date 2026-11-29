@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.3.1';
+export const VERSION='0.4.0';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);
@@ -28,7 +28,7 @@ export function lessonFields(v,state){
  assert(typeof v.published==='boolean','Situação da aula inválida.');
  assert(Array.isArray(v.links)&&v.links.length<=10,'Use até dez links por aula.');
  const links=v.links.map(l=>{const label=str(l.label,'Nome do material',120,true),url=str(l.url,'Endereço do material',2000,true);let u;try{u=new URL(url);}catch{assert(false,'Informe um link completo, começando por https:// ou http://.');}assert(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password,'Use links HTTP ou HTTPS sem credenciais.');return {label,url:u.href};});
- return {classId,title:str(v.title,'Título',140,true),subject:str(v.subject,'Disciplina',100,true),date:date(v.date),trimester:v.trimester,objectives:str(v.objectives,'Objetivos',2000),content:str(v.content,'Conteúdo',16000,v.published),question:str(v.question,'Atividade',4000,v.published),links,published:v.published};
+ return {classId,title:str(v.title,'Título',140,true),subject:str(v.subject,'Disciplina',100,true),date:date(v.date),trimester:v.trimester,objectives:str(v.objectives,'Objetivos',2000),content:str(v.content,'Conteúdo',16000,v.published && !v.materials?.length),question:str(v.question,'Atividade',4000,v.published),links,published:v.published};
 }
 export function slidesFields(v){
  assert(Array.isArray(v)&&v.length>0&&v.length<=20,'A lousa deve ter de 1 a 20 páginas.');
@@ -40,9 +40,10 @@ export function putLesson(state,input){
  const current=input.id?state.lessons.find(x=>x.id===input.id):null;
  assert(!input.id||current,'Aula não encontrada.',404);
  if(current)assert(input.revision===current.revision,'A aula foi alterada em outra aba. Reabra-a antes de salvar.',409);
- const fields=lessonFields(input,state),stamp=now();
+ const materials=input.materials ?? current?.materials ?? [];
+ const fields=lessonFields({...input,materials},state),stamp=now();
  if(current&&fields.classId!==current.classId)assert(!state.responses.some(r=>r.lessonId===current.id),'Esta aula já recebeu respostas. Mantenha a turma para preservar o histórico.');
- const lesson={...fields,id:current?.id||id(),revision:(current?.revision||0)+1,createdAt:current?.createdAt||stamp,updatedAt:stamp};
+ const lesson={...fields,materials,id:current?.id||id(),revision:(current?.revision||0)+1,createdAt:current?.createdAt||stamp,updatedAt:stamp};
  if(current)state.lessons[state.lessons.indexOf(current)]=lesson;else {assert(state.lessons.length<500,'Limite do piloto: 500 aulas.');state.lessons.push(lesson);state.boards.push({lessonId:lesson.id,revision:1,slides:[blankSlide(lesson.title)]});}
  return lesson;
 }
@@ -58,9 +59,9 @@ export function submitResponse(state,input){
  const r={id:id(),lessonId:lesson.id,studentId:student.id,text:str(input.text,'Resposta',6000,true),questionSnapshot:lesson.question,lessonTitleSnapshot:lesson.title,submittedAt:now(),feedback:'',reviewedAt:null,revision:1};state.responses.push(r);return r;
 }
 export function putFeedback(state,input){const r=state.responses.find(x=>x.id===input.id);assert(r,'Resposta não encontrada.',404);assert(input.revision===r.revision,'A devolutiva mudou. Atualize a tela.',409);r.feedback=str(input.feedback,'Devolutiva',4000,true);r.reviewedAt=now();r.revision++;return r;}
-export function validateState(v){
+export function validateState(v,maxStudents=1000){
  assert(v&&v.schema===1,'Backup de versão incompatível.');
- for(const [k,max] of Object.entries({classes:50,students:1000,lessons:500,boards:500,responses:50000}))assert(Array.isArray(v[k])&&v[k].length<=max,`Backup inválido: ${k}.`);
+ for(const [k,max] of Object.entries({classes:50,students:maxStudents,lessons:500,boards:500,responses:50000}))assert(Array.isArray(v[k])&&v[k].length<=max,`Backup inválido: ${k}.`);
  const unique=(items,key)=>{const ids=items.map(x=>x[key]);assert(new Set(ids).size===ids.length,'Há identificadores repetidos no backup.');};
  const classes=v.classes.map(c=>({id:identifier(c.id),schoolId:c.schoolId,name:str(c.name,'Turma',120,true),subject:str(c.subject,'Disciplina',100,true)}));unique(classes,'id');
  const students=v.students.map(s=>{assert(classes.some(c=>c.id===s.classId),'Vínculo de estudante inválido.');return {id:identifier(s.id),classId:s.classId,name:str(s.name,'Nome',180,true)};});unique(students,'id');

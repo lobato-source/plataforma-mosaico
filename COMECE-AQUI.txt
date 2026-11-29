@@ -1,4 +1,4 @@
-Mosaico 0.3.1 · Mantido pela AlcateIA · Mascote Lupi
+Mosaico 0.4.0 · Mantido pela AlcateIA · Mascote Lupi
 
 INSTALAÇÃO NOVA
 1. Extraia o ZIP inteiro e abra a pasta Mosaico.
@@ -9,11 +9,11 @@ INSTALAÇÃO NOVA
 
 JÁ USA O MOSAICO?
 1. No programa atual, entre com a conta principal.
-2. Em Ajustes > Cópias e acesso, baixe a cópia dos registros (JSON).
+2. Em Ajustes > Cópias e acesso, baixe a cópia de segurança (.json ou .mosaico).
 3. Guarde também uma cópia integral da pasta dados, com o programa fechado.
 4. Extraia esta atualização em uma pasta nova e execute INSTALAR_MOSAICO.cmd.
 5. Use a mesma conta do Windows, seu usuário e sua senha anteriores.
-6. Confira a versão 0.3.1 e seus registros. Não restaure JSON se já estiverem presentes.
+6. Confira a versão 0.4.0 e seus registros. Não restaure JSON se já estiverem presentes.
 
 A atualização preserva as contas existentes. Até 0.3.0, a conta principal usa admin.
 O cadastro inicial só aparece quando este computador ainda não tem uma base configurada.
@@ -23,3 +23,7 @@ Leia public/guia.html para o passo a passo completo.
 O uso compartilhado por rede e celular ainda exige uma próxima etapa.
 Apoio: https://apoia.se/plataformamosaico
 Contato: contato.rodolfolobato@gmail.com
+
+LISTAS E ARQUIVOS DE AULA
+Turmas > Turmas e estudantes > Importar lista de estudantes.
+Aulas > Minhas aulas e conteúdos > Criar aula com arquivo. Também é possível anexar arquivos ao editar uma aula.

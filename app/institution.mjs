@@ -73,7 +73,7 @@ export function validateSnapshot(input){
  const backupBase=structuredClone(s);backupBase.schema=1;
  // Entregas históricas sobrevivem a uma transferência de turma.
  for(const r of backupBase.responses){const p=backupBase.students.find(x=>x.id===r.studentId),l=backupBase.lessons.find(x=>x.id===r.lessonId);assert(p&&l&&(p.classId===l.classId||p.history?.some(h=>h.classId===l.classId)),'Vínculo histórico de resposta inválido.');}
- validateState(backupBase);
+ validateState(backupBase,50000);
  for(const c of s.schools)assert(s.networks.some(n=>n.id===c.networkId),'Escola sem rede.');
  for(const c of s.classes)assert(s.schools.some(n=>n.id===c.schoolId),'Turma sem escola.');
  for(const p of s.students)assert(s.classes.some(c=>c.id===p.classId&&c.schoolId===p.schoolId),'Estudante com escola divergente.');
