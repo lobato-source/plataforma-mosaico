@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {assert,id,now,text,validateState,checksum,VERSION} from './domain.mjs';
+import {defaultPeriods,calendarError,validPeriod,periodLabel,schoolOfClass,usedCalendarKeys} from '../public/periods.mjs';
+export const roles={admin:'Administrador da instalação',rede:'Secretaria de Educação',gestao:'Gestão escolar',docente:'Professor(a)',estudante:'Estudante'};
+export const extraLists=['attendance','incidents','requests','grades','councils','reports','followups','bulletins','resources','reservations','professionals','audit'];
+export const norm=v=>String(v||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim().toLocaleLowerCase('pt-BR');
+function migrateV2(state,profile={}){
+ if(state.schema===2)return state;
+ assert(state.schema===1,'A base é de uma versão não reconhecida.');
+ const s=structuredClone(state);s.schema=2;
+ s.networks=[{id:'rede-inicial',name:'Meu espaço educacional',type:'individual',revision:1}];
+ s.schools=[{id:'escola-inicial',networkId:'rede-inicial',name:profile.school||'Escola de demonstração',inep:'',city:'',revision:1}];
+ s.classes=s.classes.map(c=>({...c,schoolId:'escola-inicial',year:new Date().getFullYear(),subjects:[c.subject],revision:1}));
+ s.students=s.students.map(p=>({...p,schoolId:'escola-inicial',registration:'',status:'ativo',history:[],guardianName:'',guardianContact:'',revision:1}));
+ s.lessons=s.lessons.map(l=>({...l,schoolId:'escola-inicial',authorId:'admin'}));
+ s.subjects=[...new Set(s.classes.map(c=>c.subject))].map(name=>({id:id(),schoolId:'escola-inicial',name,active:true,revision:1}));
+ for(const key of extraLists)s[key]=[];
+ s.settings={supportUrl:'',mascotName:'',notice:'Piloto local. Pessoas de exemplo são fictícias.'};return s;
+}
+export function migrate(state,profile={}){
+ if(state.schema===3)return state;
+ const s=structuredClone(state.schema===1?migrateV2(state,profile):state);assert(s.schema===2,'A base é de uma versão não reconhecida.');
+ s.schema=3;s.academicCalendars=[];const years=new Map();
+ const add=(schoolId,year)=>{if(schoolId&&Number.isInteger(+year)&&+year>=2000&&+year<=2100)years.set(schoolId+'|'+year,{schoolId,year:+year});};
+ for(const c of s.classes)add(c.schoolId,c.year);
+ for(const l of s.lessons)add(l.schoolId,l.date.slice(0,4));
+ for(const key of ['grades','councils','requests','reports'])for(const x of s[key])add(x.schoolId,x.year);
+ for(const v of years.values())s.academicCalendars.push({id:id(),revision:1,...v,kind:'trimestral',periods:defaultPeriods()});
+ if(!s.settings.mascotName)s.settings.mascotName='Lupi';
+ for(const x of s.reports)if(x.trimester&&!x.snapshot.periodLabel)x.snapshot.periodLabel=periodLabel(s,x.schoolId,x.year,x.trimester);
+ return s;
+}
+export function owner(profile,login='admin'){return {id:'admin',login,name:profile?.name||'Administrador',role:'admin',active:true,assignments:[],schoolIds:[],networkId:'',revision:1};}
+export const isManager=u=>['admin','gestao'].includes(u.role);
+export function schoolsFor(s,u){return s.schools.filter(c=>u.role==='admin'||u.role==='rede'&&c.networkId===u.networkId||u.schoolIds?.includes(c.id));}
+export function requireSchool(s,u,schoolId,manage=false){assert(schoolsFor(s,u).some(c=>c.id===schoolId),'Você não tem acesso a esta escola.',403);if(manage)assert(isManager(u),'Esta ação é reservada à gestão escolar.',403);return schoolId;}
+export function classAllowed(s,u,classId,subject){const c=s.classes.find(x=>x.id===classId);if(!c||!schoolsFor(s,u).some(x=>x.id===c.schoolId))return false;if(isManager(u))return true;if(u.role==='rede')return false;if(u.role==='estudante')return s.students.some(p=>p.id===u.studentId&&p.classId===classId);return (u.assignments||[]).some(a=>a.classId===classId&&(!subject||a.subject===subject));}
+export function requireClass(s,u,classId,subject){assert(classAllowed(s,u,classId,subject),'Turma ou disciplina fora do seu vínculo.',403);return s.classes.find(c=>c.id===classId);}
+export function visibleState(s,u,schoolId){
+ const allowed=schoolsFor(s,u),selected=schoolId||allowed[0]?.id||'';
+ if(selected)requireSchool(s,u,selected);
+ const school=allowed.find(x=>x.id===selected),v=structuredClone(s);
+ const calendarUsage=usedCalendarKeys(s).filter(k=>allowed.some(c=>k.startsWith(c.id+'|')));
+ v.academicCalendars=s.academicCalendars.filter(c=>allowed.some(x=>x.id===c.schoolId));
+ v.networks=s.networks.filter(n=>u.role==='admin'||u.role==='rede'&&n.id===u.networkId||allowed.some(c=>c.networkId===n.id));v.schools=allowed;
+ const metrics=allowed.map(c=>({schoolId:c.id,school:c.name,classes:s.classes.filter(x=>x.schoolId===c.id).length,students:s.students.filter(x=>x.schoolId===c.id&&x.status==='ativo').length,lessons:s.lessons.filter(x=>x.schoolId===c.id).length}));
+ v.classes=s.classes.filter(c=>c.schoolId===selected&&classAllowed(s,u,c.id));
+ const cs=new Set(v.classes.map(c=>c.id));
+ v.students=s.students.filter(p=>p.schoolId===selected&&cs.has(p.classId)&&(u.role!=='estudante'||p.id===u.studentId)).map(p=>{if(!isManager(u)){const {guardianContact,guardianName,...rest}=p;return rest;}return p;});
+ const ps=new Set(v.students.map(p=>p.id));
+ v.lessons=s.lessons.filter(l=>l.schoolId===selected&&classAllowed(s,u,l.classId,l.subject)&&(u.role!=='estudante'||l.published));
+ const ls=new Set(v.lessons.map(l=>l.id));v.boards=s.boards.filter(b=>ls.has(b.lessonId));v.responses=s.responses.filter(r=>ls.has(r.lessonId)&&(u.role!=='estudante'||r.studentId===u.studentId));
+ v.subjects=s.subjects.filter(x=>x.schoolId===selected&&(isManager(u)||u.role==='estudante'||u.assignments?.some(a=>a.subject===x.name)));
+ for(const k of ['attendance','incidents'])v[k]=u.role==='estudante'?[]:s[k].filter(x=>ls.has(x.lessonId));
+ v.grades=s.grades.filter(x=>x.schoolId===selected&&classAllowed(s,u,x.classId,x.subject)&&(u.role!=='estudante'||x.studentId===u.studentId));
+ for(const k of ['requests','followups'])v[k]=u.role==='estudante'?[]:s[k].filter(x=>x.schoolId===selected&&ps.has(x.studentId)&&(isManager(u)||x.authorId===u.id));
+ v.reports=s.reports.filter(x=>x.schoolId===selected&&(isManager(u)||u.role==='docente'&&x.authorId===u.id||u.role==='estudante'&&x.studentId===u.studentId&&x.signatures.length));
+ v.councils=u.role==='estudante'?[]:s.councils.filter(x=>x.schoolId===selected&&cs.has(x.classId));
+ v.bulletins=s.bulletins.filter(x=>x.schoolId===selected);v.resources=s.resources.filter(x=>x.schoolId===selected);v.reservations=s.reservations.filter(x=>x.schoolId===selected);
+ v.professionals=isManager(u)?s.professionals.filter(x=>x.schoolId===selected):[];v.audit=u.role==='admin'?s.audit.slice(-100):[];
+ if(u.role==='estudante')v.settings={...v.settings,supportUrl:''};return {state:v,schoolId:selected,school,metrics,calendarUsage};
+}
+export function recordAudit(s,u,action,entityId){s.audit.push({id:id(),at:now(),userId:u.id,name:u.name,action,entityId});if(s.audit.length>5000)s.audit.splice(0,s.audit.length-5000);}
+export function validDate(v){assert(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v+'T12:00Z').toISOString().slice(0,10)===v,'Informe uma data válida.');return v;}
+export function change(current,input){if(current)assert(current.revision===input.revision,'Este registro mudou em outra aba. Atualize antes de salvar.',409);return {id:current?.id||id(),revision:(current?.revision||0)+1,updatedAt:now()};}
+export function putInto(s,key,value){const i=s[key].findIndex(x=>x.id===value.id);if(i<0){assert(s[key].length<50000,'Limite de registros desta instalação atingido.');s[key].push(value);}else s[key][i]=value;return value;}
+export function validateSnapshot(input){
+ const s=input.schema===1?migrate(validateState(input)):input.schema===2?migrate(input):structuredClone(input);assert(s.schema===3,'Versão de dados incompatível.');
+ const unique=(a,k='id')=>assert(new Set(a.map(x=>x[k])).size===a.length,'Identificadores repetidos.');
+ for(const key of ['networks','schools','subjects','academicCalendars',...extraLists]){assert(Array.isArray(s[key])&&s[key].length<=50000,`Dados inválidos: ${key}.`);unique(s[key]);}
+ for(const c of s.academicCalendars){const error=calendarError(c);assert(!error,error);assert(s.schools.some(x=>x.id===c.schoolId),'Calendário sem escola.');}
+ assert(new Set(s.academicCalendars.map(c=>c.schoolId+'|'+c.year)).size===s.academicCalendars.length,'Calendário repetido para escola e ano.');
+ const backupBase=structuredClone(s);backupBase.schema=1;
+ // Entregas históricas sobrevivem a uma transferência de turma.
+ for(const r of backupBase.responses){const p=backupBase.students.find(x=>x.id===r.studentId),l=backupBase.lessons.find(x=>x.id===r.lessonId);assert(p&&l&&(p.classId===l.classId||p.history?.some(h=>h.classId===l.classId)),'Vínculo histórico de resposta inválido.');}
+ validateState(backupBase);
+ for(const c of s.schools)assert(s.networks.some(n=>n.id===c.networkId),'Escola sem rede.');
+ for(const c of s.classes)assert(s.schools.some(n=>n.id===c.schoolId),'Turma sem escola.');
+ for(const p of s.students)assert(s.classes.some(c=>c.id===p.classId&&c.schoolId===p.schoolId),'Estudante com escola divergente.');
+ for(const l of s.lessons)assert(s.classes.some(c=>c.id===l.classId&&c.schoolId===l.schoolId),'Aula com escola divergente.');
+ for(const key of ['attendance','incidents'])for(const x of s[key])assert(s.lessons.some(l=>l.id===x.lessonId)&&s.students.some(p=>p.id===x.studentId),'Registro sem estudante ou aula.');
+ for(const key of ['requests','grades','reports','followups'])for(const x of s[key])assert(s.students.some(p=>p.id===x.studentId&&p.schoolId===x.schoolId),'Registro individual com vínculo inválido.');
+ for(const key of ['councils','bulletins','resources','reservations','professionals','subjects'])for(const x of s[key])assert(s.schools.some(c=>c.id===x.schoolId),'Registro com escola inválida.');
+ for(const key of ['grades','councils','requests','reports'])for(const x of s[key])if(x.trimester!=null)assert(validPeriod(s,x.schoolId,x.year,x.trimester),'Registro com período letivo inválido.');
+ assert(s.settings&&typeof s.settings==='object','Configuração ausente.');return s;
+}
+export function makeBackup(state,profile){const payload={state,profile};return {format:'mosaico-piloto-local',schema:3,version:VERSION,exportedAt:now(),checksum:checksum(payload),payload};}
+export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&[1,2,3].includes(v.schema),'Selecione um backup do Mosaico. Não restaure um backup Portinari aqui.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const profile={name:text(v.payload.profile?.name,'Nome',120,true),school:text(v.payload.profile?.school,'Instituição',180,true)};const state=v.payload.state.schema===1?migrate(validateState(v.payload.state),profile):validateSnapshot(v.payload.state);return {state,profile};}

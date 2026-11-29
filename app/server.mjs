@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {openStore} from './store.mjs';
+import {VERSION,assert,text,putLesson,putBoard,submitResponse,putFeedback} from './domain.mjs';
+import {makeBackup,readBackup,visibleState,requireClass,isManager,recordAudit} from './institution.mjs';
+import {allUsers,safeUser,updateUser} from './access.mjs';
+import {accessName,firstState} from './onboarding.mjs';
+import {configureCalendar} from './academic.mjs';
+import * as school from './school.mjs';
+import {importRows} from './imports.mjs';
+import {exportData,exportFile,zipReports} from './exports.mjs';
+const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const hash=s=>createHash('sha256').update(s).digest('hex');
+function passwordHash(s){const salt=randomBytes(16).toString('hex');return salt+':'+scryptSync(s,salt,32).toString('hex');}
+function passwordOK(s,encoded){if(typeof s!=='string'||s.length>256||typeof encoded!=='string')return false;const [salt,h]=encoded.split(':');if(!h)return false;const b=Buffer.from(h,'hex');return b.length===32&&timingSafeEqual(scryptSync(s,salt,32),b);}
+const recovery=()=>randomBytes(16).toString('hex').match(/.{1,4}/g).join('-').toUpperCase();
+const validPassword=s=>{assert(typeof s==='string'&&s.length>=10&&s.length<=256,'Use uma senha com dez a 256 caracteres.');return s;};
+export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'.local','share'),'Mosaico','dados')}={}){
+ const store=openStore(dataDir),sessions=new Map(),attempts=new Map();
+ if(store.get('profile'))store.localBackup('abertura');
+ function checkRate(key){const r=attempts.get(key);assert(!r||r.until<Date.now()||r.count<8,'Muitas tentativas. Aguarde cinco minutos.',429);}
+ function failure(key){const old=attempts.get(key);attempts.set(key,{count:old&&old.until>Date.now()?old.count+1:1,until:Date.now()+300000});}
+ function tokenOf(req){return (req.headers.cookie||'').match(/(?:^|;\s*)mosaico_session=([a-f0-9]{64})/)?.[1];}
+ function session(req){const token=tokenOf(req),item=token&&sessions.get(hash(token));if(!item||item.until<Date.now())return null;const user=allUsers(store).find(u=>u.id===item.userId&&u.active);return user?{...item,user}:null;}
+ const server=http.createServer(async(req,res)=>{
+  const port=server.address().port,hosts=[`127.0.0.1:${port}`,`localhost:${port}`];
+  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
+  const json=(body,status=200,more={})=>{res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8',...more});res.end(JSON.stringify(body));};
+  try{
+   assert(hosts.includes(req.headers.host),'Endereço local inválido.',403);
+   const u=new URL(req.url,`http://${hosts[0]}`),p=u.pathname;
+   assert(['GET','HEAD','POST'].includes(req.method),'Método não permitido.',405);
+   if(req.method==='POST')assert(hosts.some(h=>req.headers.origin===`http://${h}`),'Abra o Mosaico pelo atalho local.',403);
+   let input={};if(req.method==='POST'){assert(req.headers['content-type']?.split(';')[0]==='application/json','Formato inválido.',415);const parts=[];let size=0;for await(const part of req){size+=part.length;assert(size<=32*1024*1024,'Arquivo maior que 32 MB.',413);parts.push(part);}try{input=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{assert(false,'Não foi possível ler os dados.');}assert(input&&typeof input==='object'&&!Array.isArray(input),'Dados inválidos.');}
+   if(p==='/api/health'&&req.method==='GET')return json({app:'mosaico',version:VERSION,mode:'individual'});
+   if(p==='/api/session'&&req.method==='GET'){const active=session(req);return json({version:VERSION,setup:!store.get('auth'),authenticated:!!active,profile:active?store.get('profile'):null,user:active?safeUser(active.user):null});}
+   if(p==='/api/setup'&&req.method==='POST'){
+    assert(!store.get('auth'),'A configuração já foi concluída.',409);
+    const name=text(input.name,'Nome',120,true),school=text(input.school,'Escola ou espaço de trabalho',180,true),login=accessName(input.login),pass=validPassword(input.password),state=firstState(school,input.initialData);const code=recovery();
+    store.transaction(()=>{assert(!store.get('auth'),'A configuração já foi concluída.',409);store.set('profile',{name,school});store.set('auth',{login,password:passwordHash(pass),recovery:hash(code)});store.set('state',state);});store.localBackup('inicio');return json({ok:true,login,recoveryCode:code});
+   }
+   if(p==='/api/login'&&req.method==='POST'){
+    checkRate('login');assert(store.get('auth'),'Configure seu acesso primeiro.',409);const login=String(input.login||'admin').trim().toLowerCase(),user=allUsers(store).find(u=>u.login===login&&u.active);const credential=user?.id==='admin'?store.get('auth').password:user?.password;
+    if(!user||!passwordOK(input.password,credential)){failure('login');return json({error:'Usuário ou senha incorretos.'},401);}attempts.delete('login');
+    const token=randomBytes(32).toString('hex');sessions.set(hash(token),{until:Date.now()+12*60*60*1000,userId:user.id,schoolId:''});return json({ok:true},200,{'Set-Cookie':`mosaico_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`});
+   }
+   if(p==='/api/recover'&&req.method==='POST'){
+    checkRate('recover');const code=typeof input.code==='string'?input.code.trim().toUpperCase():'';const auth=store.get('auth');if(!auth||hash(code)!==auth.recovery){failure('recover');return json({error:'Código de recuperação incorreto.'},401);}const pass=validPassword(input.password);const newCode=recovery();store.set('auth',{...auth,password:passwordHash(pass),recovery:hash(newCode)});sessions.clear();attempts.clear();return json({ok:true,login:auth.login||'admin',recoveryCode:newCode});
+   }
+   if(p.startsWith('/api/')){
+    const active=session(req);assert(active,'Entre novamente para continuar.',401);const user=active.user;
+    const view=()=>visibleState(store.get('state'),user,active.schoolId);
+    const file=result=>{res.writeHead(200,{...headers,'Content-Type':result.type,'Content-Disposition':`attachment; filename="${result.filename}"`});res.end(result.bytes);};
+    if(p==='/api/logout'&&req.method==='POST'){sessions.delete(hash(tokenOf(req)));return json({ok:true},200,{'Set-Cookie':'mosaico_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
+    if(p==='/api/state'&&req.method==='GET'){const v=view();return json({...v,profile:store.get('profile'),version:VERSION,lastBackup:user.role==='admin'?store.get('lastBackup'):null,user:safeUser(user),users:user.role==='admin'?allUsers(store).map(safeUser):[],accessCatalog:user.role==='admin'?{professionals:store.get('state').professionals,classes:store.get('state').classes,students:store.get('state').students.map(p=>({id:p.id,name:p.name,schoolId:p.schoolId,classId:p.classId,status:p.status}))}:null});}
+    if(req.method==='POST'){
+     if(p==='/api/context'){visibleState(store.get('state'),user,input.schoolId);sessions.get(hash(tokenOf(req))).schoolId=input.schoolId;return json({ok:true});}
+     if(p==='/api/users'){const result=updateUser(store,user,input,passwordHash);for(const [token,item] of sessions)if(item.userId===result.id)sessions.delete(token);return json({ok:true,result});}
+     if(p==='/api/lessons')return json({ok:true,result:store.update(s=>{assert(user.role!=='estudante','Aula preparada pelo profissional.',403);const c=requireClass(s,user,input.classId,input.subject);if(input.id){const old=s.lessons.find(x=>x.id===input.id);assert(old,'Aula não encontrada.',404);requireClass(s,user,old.classId,old.subject);}const l=putLesson(s,input);l.schoolId=c.schoolId;l.authorId=user.id;return l;})});
+     if(p==='/api/boards'||p==='/api/feedback')return json({ok:true,result:store.update(s=>{assert(user.role!=='estudante','Edição reservada ao professor.',403);const lessonId=p.endsWith('boards')?input.lessonId:s.responses.find(x=>x.id===input.id)?.lessonId;const l=s.lessons.find(x=>x.id===lessonId);assert(l,'Aula não encontrada.',404);requireClass(s,user,l.classId,l.subject);return p.endsWith('boards')?putBoard(s,input):putFeedback(s,input);})});
+     if(p==='/api/responses')return json({ok:true,result:store.update(s=>{assert(user.role!=='rede','Acesso reservado aos participantes da aula.',403);const l=s.lessons.find(x=>x.id===input.lessonId);assert(l,'Aula não encontrada.',404);requireClass(s,user,l.classId,user.role==='estudante'?undefined:l.subject);if(user.role==='estudante')assert(user.studentId===input.studentId,'Responda apenas pela sua conta.',403);return submitResponse(s,input);})});
+     const operations={'/api/academic-calendars':configureCalendar,'/api/roster':school.roster,'/api/institutions':school.institution,'/api/attendance':school.takeAttendance,'/api/incidents':school.incident,'/api/grades':school.grade,'/api/followups':school.followup,'/api/requests':(s,u,v)=>school.followup(s,u,v,'requests'),'/api/councils':school.council,'/api/reports/batch':school.batchReports,'/api/sign':school.signDocuments,'/api/bulletins':school.bulletin,'/api/resources':school.resource,'/api/reservations':school.reservation,'/api/settings':school.settings};
+     if(operations[p])return json({ok:true,result:store.update(s=>operations[p](s,user,input))});
+     if(p==='/api/import/preview')return json(importRows(store.get('state'),user,input));
+     if(p==='/api/import/commit')return json(store.update(s=>importRows(s,user,input,true)));
+     if(p==='/api/export')return file(await exportFile(exportData({...view().state,metrics:view().metrics},user,{...input,schoolId:active.schoolId||input.schoolId}),input.format));
+     if(p==='/api/export/zip')return file(await zipReports(view().state,user,input));
+     if(p==='/api/profile'){assert(user.role==='admin','Somente o administrador altera esta identificação.',403);const profile={name:text(input.name,'Nome',120,true),school:text(input.school,'Instituição',180,true)};store.set('profile',profile);return json({ok:true});}
+     if(p==='/api/restore'){assert(user.role==='admin','Restauração reservada ao administrador.',403);assert(input.confirm==='RESTAURAR','Digite RESTAURAR para confirmar.');const backup=readBackup(input.backup);const before=store.localBackup('antes-restauracao');store.databaseBackup('antes-restauracao');store.transaction(()=>{store.set('state',backup.state);store.set('profile',backup.profile);const users=store.get('users')||[];for(const u of users){if(u.professionalId&&!backup.state.professionals.some(p=>p.id===u.professionalId))u.professionalId='';if(u.role==='estudante'&&!backup.state.students.some(p=>p.id===u.studentId&&p.status==='ativo'&&u.schoolIds.includes(p.schoolId)))u.active=false;if(u.schoolIds.some(sid=>!backup.state.schools.some(s=>s.id===sid))||u.assignments.some(a=>!backup.state.classes.some(c=>c.id===a.classId)))u.active=false;}store.set('users',users);});for(const [token,item] of sessions)if(item.userId!=='admin')sessions.delete(token);sessions.get(hash(tokenOf(req))).schoolId='';return json({ok:true,before});}
+    }
+    if(p==='/api/backup'&&req.method==='GET'){assert(user.role==='admin','Cópia integral reservada ao administrador.',403);store.localBackup('exportacao');return json(makeBackup(store.get('state'),store.get('profile')),200,{'Content-Disposition':`attachment; filename="Mosaico_Backup_${new Date().toISOString().slice(0,10)}.json"`});}
+    assert(false,'Recurso não encontrado.',404);
+   }
+   assert(req.method!=='POST','Endereço não encontrado.',404);
+   const rel=p==='/'?'index.html':p.slice(1);const file=path.resolve(root,'public',rel);
+   assert(file.startsWith(path.join(root,'public')+path.sep)&&!rel.split('/').some(part=>part.startsWith('.'))&&/\.(html|mjs|cjs|css|jpeg|png|md)$/.test(rel)&&fs.existsSync(file)&&fs.statSync(file).isFile(),'Página não encontrada.',404);
+   const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.cjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpeg':'image/jpeg','.png':'image/png','.md':'text/plain; charset=utf-8'};
+   res.writeHead(200,{...headers,'Content-Type':mime[path.extname(file)]});if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);
+  }catch(e){if(!res.headersSent)json({error:e.status?e.message:'Não foi possível concluir. Seus registros anteriores foram preservados.'},e.status||500);else res.end();if(!e.status)console.error(e.message);}
+ });
+ server.on('close',()=>store.db.close());return {server,store};
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const {server}=createServer();const port=4873;
+ server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'A porta 4873 está ocupada. Se o Mosaico já estiver aberto, use a janela existente.':e.message);process.exit(1);});
+ server.listen(port,'127.0.0.1',()=>{console.log(`Mosaico ${VERSION} · piloto individual\nAbra http://127.0.0.1:${port}\nMantenha esta janela aberta. Para encerrar, feche-a após salvar.`);if(process.argv.includes('--open')&&process.platform==='win32')spawn('cmd.exe',['/c','start','','http://127.0.0.1:'+port],{windowsHide:true});});
+ process.on('SIGINT',()=>server.close(()=>process.exit(0)));
+}

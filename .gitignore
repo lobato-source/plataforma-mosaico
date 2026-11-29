@@ -1,0 +1,6 @@
+runtime/node.exe
+runtime/node-*.zip
+dados/
+*.sqlite*
+node_modules/
+test-results/

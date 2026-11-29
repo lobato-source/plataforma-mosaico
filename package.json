@@ -1,0 +1,20 @@
+{
+  "name": "mosaico-local",
+  "version": "0.3.1",
+  "description": "Plataforma educacional Mosaico — piloto local com redes e escolas",
+  "type": "module",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings app/server.mjs",
+    "test": "node --no-warnings --test tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lobato-source/plataforma-mosaico.git"
+  },
+  "funding": "https://apoia.se/plataformamosaico"
+}
