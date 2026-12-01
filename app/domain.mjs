@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.4.0';
+export const VERSION='0.5.0';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);
@@ -40,6 +40,10 @@ export function putLesson(state,input){
  const current=input.id?state.lessons.find(x=>x.id===input.id):null;
  assert(!input.id||current,'Aula não encontrada.',404);
  if(current)assert(input.revision===current.revision,'A aula foi alterada em outra aba. Reabra-a antes de salvar.',409);
+ if(current && (current.classId!==input.classId || current.subject!==input.subject)){
+  assert(!state.mindMaps?.some(m=>m.lessonId===current.id),'Desvincule o mapa mental antes de alterar a turma ou o componente da aula.');
+  if(current.classId!==input.classId)assert(!state.managementRecords?.some(r=>r.lessonId===current.id),'Desvincule a aula do acompanhamento da gestão antes de alterar a turma.');
+ }
  const materials=input.materials ?? current?.materials ?? [];
  const fields=lessonFields({...input,materials},state),stamp=now();
  if(current&&fields.classId!==current.classId)assert(!state.responses.some(r=>r.lessonId===current.id),'Esta aula já recebeu respostas. Mantenha a turma para preservar o histórico.');

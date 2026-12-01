@@ -20,9 +20,13 @@ export function decodeMaterial(data, size) {
   return bytes;
 }
 
+function* materialOwners(state) {
+  yield* state.lessons;yield* state.managementRecords||[];
+  for(const entry of state.careRecords||[]){yield entry;yield* entry.versions||[];}
+}
 export function materialIndex(state) {
   const files = new Map();
-  for (const lesson of state.lessons) {
+  for (const lesson of materialOwners(state)) {
     if (lesson.materials === undefined) continue;
     assert(Array.isArray(lesson.materials) && lesson.materials.length <= maxMaterials, 'Lista de materiais inválida.');
     const used = new Set();
@@ -41,14 +45,14 @@ export function materialIndex(state) {
 // Called inside the same transaction that saves the lesson and checks its revision.
 export function saveMaterials(db, previous, submitted) {
   if (submitted === undefined) return previous;
-  assert(Array.isArray(submitted) && submitted.length <= maxMaterials, 'Use até cinco arquivos por aula.');
+  assert(Array.isArray(submitted) && submitted.length <= maxMaterials, 'Use até cinco arquivos por registro.');
   const used = new Set();
   return submitted.map(item => {
     assert(item && typeof item === 'object', 'Material inválido.');
     let material;
     if (item.data === undefined) {
       material = previous.find(file => file.hash === item.hash);
-      assert(material, 'Este material não pertence à aula.');
+      assert(material, 'Este material não pertence ao registro.');
     } else {
       validName(item.name);
       const bytes = decodeMaterial(item.data, item.size);
@@ -64,7 +68,7 @@ export function saveMaterials(db, previous, submitted) {
 
 export function pruneMaterials(db, previous, state) {
   for (const {hash} of previous) {
-    if (!state.lessons.some(lesson => lesson.materials?.some(file => file.hash === hash))) {
+    if (!materialIndex(state).has(hash)) {
       db.prepare('DELETE FROM lesson_files WHERE hash = ?').run(hash);
     }
   }

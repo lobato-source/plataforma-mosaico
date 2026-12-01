@@ -3,6 +3,7 @@ import {initPlatform,navigation,routeView} from './platform.mjs';
 import {enhanceForms,captureNavigation,wireNavigation} from './ui.mjs';
 import {calendarFor,lessonPeriod,schoolOfClass} from './periods.mjs';
 import {materialFields,wireMaterials,studentMaterials} from './lesson-files.mjs';
+import {contextPanel,wireContextPanel} from './context-panel.mjs';
 let collectLessonMaterials;
 const app=document.querySelector('#app');
 let session={},data={},state={},dirty=false,lastHash=location.hash||'#home',ignoreHash=false,boardDraft=null,boardLesson=null,page=0,noticeTimer,presentation=null;
@@ -24,8 +25,8 @@ function navigate(hash){if(location.hash===hash)render();else location.hash=hash
 const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div class="stack"><div class="eyebrow">${esc(label)}</div><h1>${esc(title)}</h1><p class="muted">${esc(subtitle)}</p></div>${action}</div>`;
 function layout(content,section='home'){
  const u=data.user||{},school=data.school;captureNavigation();
- app.innerHTML=`<div class="layout"><aside class="sidebar"><div class="sidebar-inner">${navigation(section,brand())}</div></aside><div class="workspace"><header class="topbar"><div class="school">${esc(school?.name||'Administração da rede')}<small>${esc(u.name||data.profile?.name)} · ${esc({admin:'Administrador',gestao:'Gestão escolar',docente:'Professor(a)',rede:'Secretaria de Educação',estudante:'Estudante'}[u.role])}</small></div><div class="row">${data.state?.schools?.length>1?`<label>Escola<select id="school-context">${data.state.schools.map(s=>`<option value="${s.id}" ${s.id===data.schoolId?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''}${['admin','docente','gestao'].includes(u.role)&&state.students?.length?`<a class="button quiet" href="#student">${icon('users')}Simular estudante</a>`:''}<button class="quiet" data-action="logout" aria-label="Sair do Mosaico">${icon('exit')}</button></div></header><main id="main" tabindex="-1">${content}</main></div></div>`;
- enhanceForms();wireNavigation(u.id);
+ app.innerHTML=`<div class="layout"><aside class="sidebar"><div class="sidebar-inner">${navigation(section,brand())}</div></aside><div class="workspace"><header class="topbar"><div class="school">${esc(school?.name||'Administração da rede')}<small>${esc(u.name||data.profile?.name)} · ${esc({admin:'Administrador',gestao:'Gestão escolar',docente:'Professor(a)',rede:'Secretaria de Educação',estudante:'Estudante'}[u.role])}</small></div><div class="row">${data.state?.schools?.length>1?`<label>Escola<select id="school-context">${data.state.schools.map(s=>`<option value="${s.id}" ${s.id===data.schoolId?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:''}${['admin','docente','gestao'].includes(u.role)&&state.students?.length?`<a class="button quiet" href="#student">${icon('users')}Simular estudante</a>`:''}<button class="quiet" data-action="logout" aria-label="Sair do Mosaico">${icon('exit')}</button></div></header><div class="work-with-context"><main id="main" tabindex="-1">${content}</main>${contextPanel(section,u,state,location.hash)}</div></div></div>`;
+ enhanceForms();wireNavigation(u.id);wireContextPanel(u.id);
  const selector=$('#school-context');if(selector)selector.onchange=()=>task(async()=>{if(dirty&&!confirm('Trocar de escola e descartar as alterações não salvas?')){selector.value=data.schoolId;return;}await api('context',{schoolId:selector.value});dirty=false;await reload();location.hash='#home';render();});
 }
 function authView(mode='login'){

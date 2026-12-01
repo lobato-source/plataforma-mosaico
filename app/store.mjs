@@ -34,6 +34,13 @@ export function openStore(dir){
   const filename=`Mosaico_Base_${now().replace(/[:.]/g,'-')}_${reason}.sqlite`,target=path.join(dest,filename);
   db.exec("VACUUM INTO '"+target.replaceAll("'","''")+"'");return filename;
  }
- if([1,2].includes(get('state').schema)){if(get('profile')){localBackup('antes-030');databaseBackup('antes-030');}set('state',migrate(get('state'),get('profile')||{}));}
- return {db,get,set,transaction,update,localBackup,databaseBackup,dir};
+ if([1,2,3].includes(get('state').schema)){if(get('profile')){const stamp=get('state').schema===3?'antes-050':'antes-030';localBackup(stamp);databaseBackup(stamp);}set('state',migrate(get('state'),get('profile')||{}));}
+ function diskUse(){
+  const size=file=>fs.existsSync(file)?fs.statSync(file).size:0;
+  const dbBytes=['mosaico.sqlite','mosaico.sqlite-wal','mosaico.sqlite-shm'].reduce((n,file)=>n+size(path.join(dir,file)),0);
+  const backupDir=path.join(dir,'backups'),backups=fs.existsSync(backupDir)?fs.readdirSync(backupDir,{withFileTypes:true}).filter(e=>e.isFile()&&!e.name.endsWith('.tmp')):[];
+  const attachments=db.prepare('SELECT COALESCE(SUM(length(bytes)),0) AS bytes FROM lesson_files').get().bytes;
+  return {dbBytes,attachments,backupBytes:backups.reduce((n,x)=>n+size(path.join(backupDir,x.name)),0),backupCount:backups.length};
+ }
+ return {diskUse,db,get,set,transaction,update,localBackup,databaseBackup,dir};
 }

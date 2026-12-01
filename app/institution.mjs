@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {assert,id,now,text,validateState,checksum,VERSION} from './domain.mjs';
+import {areasFor,workAreas,workStatus,mapNodesError} from '../public/work-areas.mjs';
 import {defaultPeriods,calendarError,validPeriod,periodLabel,schoolOfClass,usedCalendarKeys} from '../public/periods.mjs';
 export const roles={admin:'Administrador da instalação',rede:'Secretaria de Educação',gestao:'Gestão escolar',docente:'Professor(a)',estudante:'Estudante'};
+export const educationLists=['educationPolicies','studyPlans','secondCalls','careRecords','frequencyTotals','mindMaps','managementRecords'];
 export const extraLists=['attendance','incidents','requests','grades','councils','reports','followups','bulletins','resources','reservations','professionals','audit'];
 export const norm=v=>String(v||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim().toLocaleLowerCase('pt-BR');
 function migrateV2(state,profile={}){
@@ -18,7 +20,12 @@ function migrateV2(state,profile={}){
  s.settings={supportUrl:'',mascotName:'',notice:'Piloto local. Pessoas de exemplo são fictícias.'};return s;
 }
 export function migrate(state,profile={}){
- if(state.schema===3)return state;
+ if(state.schema===4)return state;
+ if(state.schema===3){
+  const next=structuredClone(state);next.schema=4;
+  for(const key of educationLists)next[key]=[];
+  return next;
+ }
  const s=structuredClone(state.schema===1?migrateV2(state,profile):state);assert(s.schema===2,'A base é de uma versão não reconhecida.');
  s.schema=3;s.academicCalendars=[];const years=new Map();
  const add=(schoolId,year)=>{if(schoolId&&Number.isInteger(+year)&&+year>=2000&&+year<=2100)years.set(schoolId+'|'+year,{schoolId,year:+year});};
@@ -28,7 +35,7 @@ export function migrate(state,profile={}){
  for(const v of years.values())s.academicCalendars.push({id:id(),revision:1,...v,kind:'trimestral',periods:defaultPeriods()});
  if(!s.settings.mascotName)s.settings.mascotName='Lupi';
  for(const x of s.reports)if(x.trimester&&!x.snapshot.periodLabel)x.snapshot.periodLabel=periodLabel(s,x.schoolId,x.year,x.trimester);
- return s;
+ return migrate(s,profile);
 }
 export function owner(profile,login='admin'){return {id:'admin',login,name:profile?.name||'Administrador',role:'admin',active:true,assignments:[],schoolIds:[],networkId:'',revision:1};}
 export const isManager=u=>['admin','gestao'].includes(u.role);
@@ -58,6 +65,13 @@ export function visibleState(s,u,schoolId){
  v.councils=u.role==='estudante'?[]:s.councils.filter(x=>x.schoolId===selected&&cs.has(x.classId));
  v.bulletins=s.bulletins.filter(x=>x.schoolId===selected);v.resources=s.resources.filter(x=>x.schoolId===selected);v.reservations=s.reservations.filter(x=>x.schoolId===selected);
  v.professionals=isManager(u)?s.professionals.filter(x=>x.schoolId===selected):[];v.audit=u.role==='admin'?s.audit.slice(-100):[];
+ v.educationPolicies=(s.educationPolicies||[]).filter(r=>r.schoolId?allowed.some(c=>c.id===r.schoolId):v.networks.some(n=>n.id===r.networkId));
+ for(const key of ['studyPlans','secondCalls','careRecords','frequencyTotals']){
+  v[key]=['admin','gestao','docente'].includes(u.role)?(s[key]||[]).filter(x=>x.schoolId===selected&&classAllowed(s,u,x.classId,x.subject)):[];
+ }
+ const areaKeys=areasFor(u);
+ v.managementRecords=(s.managementRecords||[]).filter(r=>r.schoolId===selected&&areaKeys.includes(r.area));
+ v.mindMaps=['gestao','admin','docente'].includes(u.role)?(s.mindMaps||[]).filter(m=>m.schoolId===selected&&classAllowed(s,u,m.classId,m.subject)):[];
  if(u.role==='estudante')v.settings={...v.settings,supportUrl:''};return {state:v,schoolId:selected,school,metrics,calendarUsage};
 }
 export function recordAudit(s,u,action,entityId){s.audit.push({id:id(),at:now(),userId:u.id,name:u.name,action,entityId});if(s.audit.length>5000)s.audit.splice(0,s.audit.length-5000);}
@@ -65,9 +79,9 @@ export function validDate(v){assert(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.t
 export function change(current,input){if(current)assert(current.revision===input.revision,'Este registro mudou em outra aba. Atualize antes de salvar.',409);return {id:current?.id||id(),revision:(current?.revision||0)+1,updatedAt:now()};}
 export function putInto(s,key,value){const i=s[key].findIndex(x=>x.id===value.id);if(i<0){assert(s[key].length<50000,'Limite de registros desta instalação atingido.');s[key].push(value);}else s[key][i]=value;return value;}
 export function validateSnapshot(input){
- const s=input.schema===1?migrate(validateState(input)):input.schema===2?migrate(input):structuredClone(input);assert(s.schema===3,'Versão de dados incompatível.');
+ const s=input.schema===1?migrate(validateState(input)):[2,3].includes(input.schema)?migrate(input):structuredClone(input);assert(s.schema===4,'Versão de dados incompatível.');
  const unique=(a,k='id')=>assert(new Set(a.map(x=>x[k])).size===a.length,'Identificadores repetidos.');
- for(const key of ['networks','schools','subjects','academicCalendars',...extraLists]){assert(Array.isArray(s[key])&&s[key].length<=50000,`Dados inválidos: ${key}.`);unique(s[key]);}
+ for(const key of ['networks','schools','subjects','academicCalendars',...extraLists,...educationLists]){assert(Array.isArray(s[key])&&s[key].length<=50000,`Dados inválidos: ${key}.`);unique(s[key]);}
  for(const c of s.academicCalendars){const error=calendarError(c);assert(!error,error);assert(s.schools.some(x=>x.id===c.schoolId),'Calendário sem escola.');}
  assert(new Set(s.academicCalendars.map(c=>c.schoolId+'|'+c.year)).size===s.academicCalendars.length,'Calendário repetido para escola e ano.');
  const backupBase=structuredClone(s);backupBase.schema=1;
@@ -82,7 +96,24 @@ export function validateSnapshot(input){
  for(const key of ['requests','grades','reports','followups'])for(const x of s[key])assert(s.students.some(p=>p.id===x.studentId&&p.schoolId===x.schoolId),'Registro individual com vínculo inválido.');
  for(const key of ['councils','bulletins','resources','reservations','professionals','subjects'])for(const x of s[key])assert(s.schools.some(c=>c.id===x.schoolId),'Registro com escola inválida.');
  for(const key of ['grades','councils','requests','reports'])for(const x of s[key])if(x.trimester!=null)assert(validPeriod(s,x.schoolId,x.year,x.trimester),'Registro com período letivo inválido.');
+ for(const key of ['studyPlans','secondCalls','frequencyTotals','careRecords'])for(const x of s[key]){
+  assert(s.classes.some(c=>c.id===x.classId&&c.schoolId===x.schoolId),'Registro pedagógico sem turma válida.');
+  const people=key==='careRecords'?x.children.map(p=>p.studentId):[x.studentId];
+  assert(people.length&&people.every(id=>s.students.some(p=>p.id===id&&p.schoolId===x.schoolId)),'Registro pedagógico sem vínculo com estudante.');
+  if(key==='studyPlans')assert(Array.isArray(x.periods)&&x.periods.every(p=>validPeriod(s,x.schoolId,x.year,p))&&(!x.councilId||s.councils.some(c=>c.id===x.councilId&&c.classId===x.classId&&c.year===x.year)),'Vínculo inválido no plano.');
+  if(key==='secondCalls')assert(validPeriod(s,x.schoolId,x.year,x.trimester),'Período inválido na segunda chamada.');
+ }
+ for(const p of s.educationPolicies)assert(s.networks.some(n=>n.id===p.networkId)&&(!p.schoolId||s.schools.some(c=>c.id===p.schoolId&&c.networkId===p.networkId)),'Regra sem escola ou rede válida.');
+ for(const m of s.mindMaps){
+  assert(s.classes.some(c=>c.id===m.classId&&c.schoolId===m.schoolId),'Mapa mental sem turma válida.');
+  const error=mapNodesError(m.nodes);
+  assert(!error,error);
+  assert(m.title===m.nodes.find(node=>!node.parent).label,'Título divergente do tema central.');
+  text(m.subject,'Componente curricular do mapa',100,true);
+  if(m.lessonId)assert(s.lessons.some(l=>l.id===m.lessonId&&l.classId===m.classId&&l.subject===m.subject),'Aula vinculada fora da turma ou componente do mapa.');
+ }
+ for(const r of s.managementRecords){assert(s.schools.some(c=>c.id===r.schoolId)&&workAreas[r.area]?.types.includes(r.kind)&&workStatus.includes(r.status),'Registro de gestão inválido.');}
  assert(s.settings&&typeof s.settings==='object','Configuração ausente.');return s;
 }
-export function makeBackup(state,profile){const payload={state,profile};return {format:'mosaico-piloto-local',schema:3,version:VERSION,exportedAt:now(),checksum:checksum(payload),payload};}
-export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&[1,2,3].includes(v.schema),'Selecione um backup do Mosaico. Não restaure um backup Portinari aqui.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const profile={name:text(v.payload.profile?.name,'Nome',120,true),school:text(v.payload.profile?.school,'Instituição',180,true)};const state=v.payload.state.schema===1?migrate(validateState(v.payload.state),profile):validateSnapshot(v.payload.state);return {state,profile};}
+export function makeBackup(state,profile){const payload={state,profile};return {format:'mosaico-piloto-local',schema:4,version:VERSION,exportedAt:now(),checksum:checksum(payload),payload};}
+export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&[1,2,3,4].includes(v.schema),'Selecione um backup do Mosaico. Não restaure um backup Portinari aqui.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const profile={name:text(v.payload.profile?.name,'Nome',120,true),school:text(v.payload.profile?.school,'Instituição',180,true)};const state=v.payload.state.schema===1?migrate(validateState(v.payload.state),profile):validateSnapshot(v.payload.state);return {state,profile};}

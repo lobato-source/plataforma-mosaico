@@ -15,13 +15,13 @@ export function validPeriod(s,schoolId,year,number){return Number.isInteger(+num
 export function calendarUsed(s,schoolId,year){
  const y=+year;
  if(s.lessons.some(l=>(l.schoolId||schoolOfClass(s,l.classId))===schoolId&&+l.date.slice(0,4)===y))return true;
- if(['grades','councils','requests'].some(key=>(s[key]||[]).some(x=>x.schoolId===schoolId&&+x.year===y)))return true;
+ if(['grades','councils','requests','studyPlans','secondCalls'].some(key=>(s[key]||[]).some(x=>x.schoolId===schoolId&&+x.year===y)))return true;
  return (s.reports||[]).some(x=>x.schoolId===schoolId&&x.from<=`${y}-12-31`&&x.to>=`${y}-01-01`);
 }
 export function usedCalendarKeys(s){
  const keys=new Set();
  for(const l of s.lessons)keys.add((l.schoolId||schoolOfClass(s,l.classId))+'|'+l.date.slice(0,4));
- for(const name of ['grades','councils','requests'])for(const x of s[name]||[])keys.add(x.schoolId+'|'+x.year);
+ for(const name of ['grades','councils','requests','studyPlans','secondCalls'])for(const x of s[name]||[])keys.add(x.schoolId+'|'+x.year);
  for(const x of s.reports||[])for(let y=+x.from.slice(0,4);y<=+x.to.slice(0,4)&&y<=2100;y++)keys.add(x.schoolId+'|'+y);
  return [...keys];
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {assert,id,text} from './domain.mjs';
+import {managementFunctions} from '../public/work-areas.mjs';
 import {roles,owner,change} from './institution.mjs';
 export function allUsers(store){return [owner(store.get('profile'),store.get('auth')?.login),...(store.get('users')||[])];}
 export const safeUser=u=>{const {password,...publicData}=u;return publicData;};
@@ -9,6 +10,7 @@ export function updateUser(store,actor,v,hashPassword){
  const s=store.get('state'),users=store.get('users')||[],c=v.id?users.find(x=>x.id===v.id):null;assert(!v.id||c,'Usuário não encontrado.');
  const login=text(v.login,'Nome de acesso',60,true).toLowerCase();assert(/^[a-z0-9._-]{3,60}$/.test(login),'Use de 3 a 60 letras sem acento, números, ponto, traço ou sublinhado.');assert(login!=='admin'&&login!==(store.get('auth')?.login||'admin')&&!users.some(x=>x.id!==c?.id&&x.login===login),'Este nome de acesso já existe.');
  assert(Object.keys(roles).filter(x=>x!=='admin').includes(v.role),'Perfil inválido.');
+ if(v.role==='gestao')assert(managementFunctions.includes(v.function),'Escolha a função da gestão escolar para definir as áreas de trabalho da conta.');
  assert(Array.isArray(v.schoolIds)&&v.schoolIds.every(sid=>s.schools.some(x=>x.id===sid)),'Escolas inválidas.');
  if(v.role!=='rede')assert(v.schoolIds.length>0,'Vincule pelo menos uma escola.');else assert(s.networks.some(n=>n.id===v.networkId),'Selecione a rede da secretaria.');
  const assignments=(v.assignments||[]).map(a=>{assert(s.classes.some(c=>c.id===a.classId&&v.schoolIds.includes(c.schoolId)),'Vínculo com turma fora das escolas autorizadas.');return {classId:a.classId,subject:text(a.subject,'Disciplina',100,true)};});

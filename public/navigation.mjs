@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {areasFor} from './work-areas.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const memory=new Map();
-function groupsFor(role){
+function groupsFor(user){const role=user.role;
  if(role==='estudante')return [{id:'learn',name:'Aprender',icon:'book',items:[['student','Minhas atividades'],['mural','Mural Escolar']]}];
- if(role==='rede')return [{id:'network',name:'Rede',icon:'network',items:[['network','Redes e escolas'],['academic','Períodos letivos']]}];
+ if(role==='rede')return [{id:'network',name:'Rede',icon:'network',items:[['network','Redes e escolas'],['academic','Períodos letivos'],['policies','Regras de avaliação']]}];
  const groups=[
   {id:'home',name:'Início',icon:'home',items:[['home','Visão geral']]},
-  {id:'teach',name:'Aulas',icon:'book',items:[['lessons','Minhas aulas e conteúdos'],['boards','Lousa de apresentação'],['ai','Apoio com ChatGPT']]},
-  {id:'students',name:'Turmas',icon:'users',items:[['classes','Turmas e estudantes'],['attendance','Chamadas e intercorrências'],['grades','Lançamentos e notas'],['reports','Relatórios e assinaturas'],['followups','Acompanhamento'],['requests','Conversar com responsáveis']]},
-  {id:'school',name:'Escola',icon:'school',items:[['mural','Mural Escolar'],['councils','Conselhos de classe'],['resources','Laboratórios e recursos'],...(['admin','gestao'].includes(role)?[['professionals','Profissionais e vínculos'],['subjects','Disciplinas'],['academic','Períodos letivos']]:[])]},
+  {id:'teach',name:'Aulas',icon:'book',items:[['lessons','Minhas aulas e conteúdos'],['boards','Lousa de apresentação'],['maps','Mapas mentais'],['local-ia','IA local · texto e conceitos'],['ai','Apoio com ChatGPT']]},
+  {id:'students',name:'Turmas',icon:'users',items:[['classes','Turmas e estudantes'],['attendance','Chamadas e intercorrências'],['grades','Lançamentos e notas'],['indicators','Notas e frequência anual'],['makeups','Segunda chamada'],['plans','Dependências e planos de estudos'],['care','Educação infantil'],['reports','Relatórios e assinaturas'],['followups','Acompanhamento'],['requests','Conversar com responsáveis']]},
+  ...(areasFor(user).length?[{id:'management',name:'Gestão',icon:'school',items:[['management','Direção e coordenações']]}]:[]),
+  {id:'school',name:'Escola',icon:'school',items:[['mural','Mural Escolar'],['councils','Conselhos de classe'],['resources','Laboratórios e recursos'],...(['admin','gestao'].includes(role)?[['professionals','Profissionais e vínculos'],['subjects','Disciplinas'],['academic','Períodos letivos'],['policies','Regras de avaliação']]:[])]},
   ...(role==='admin'?[{id:'network',name:'Rede',icon:'network',items:[['network','Redes e escolas']]}]:[]),
   {id:'files',name:'Arquivos',icon:'backup',items:[['imports','Importar informações'],['search','Buscar na plataforma']]},
-  ...(role==='admin'?[{id:'settings',name:'Ajustes',icon:'settings',items:[['users','Acessos e permissões'],['backup','Cópias e acesso']]}]:[])
+  ...(role==='admin'?[{id:'settings',name:'Ajustes',icon:'settings',items:[['users','Acessos e permissões'],['backup','Cópias e acesso'],['archive','Fechamento anual e espaço']]}]:[])
  ];return groups;
 }
 export function renderNavigation(user,section,brand,icon,version){
- const groups=groupsFor(user.role),selected=groups.find(g=>g.items.some(([id])=>id===section))?.id||groups[0].id;
+ const groups=groupsFor(user),selected=groups.find(g=>g.items.some(([id])=>id===section))?.id||groups[0].id;
  const items=groups.map(g=>`<button type="button" class="activity-button ${g.id===selected?'active':''}" data-nav-group="${g.id}" aria-pressed="${g.id===selected}" aria-controls="tool-panel" title="${esc(g.name)} — mostrar ferramentas">${icon(g.icon)}<span>${esc(g.name)}</span></button>`).join('');
  return `<nav class="activity-rail" aria-label="Áreas do Mosaico"><button type="button" class="panel-toggle" aria-expanded="true" aria-controls="tool-panel" title="Recolher painel de ferramentas" aria-label="Recolher painel de ferramentas">${icon('panel')}</button><div class="activity-groups">${items}</div><div class="activity-support"><a class="activity-button ${section==='about'?'active':''}" href="#about" title="Sobre e suporte" aria-label="Sobre e suporte">${icon('info')}<span>Suporte</span></a>${user.role==='estudante'?'':`<a class="activity-button coffee-link ${section==='coffee'?'active':''}" href="#coffee" title="Apoie o Mosaico" aria-label="Apoie o Mosaico">${icon('coffee')}<span>Apoiar</span></a>`}</div></nav><section class="sidebar-panel" id="tool-panel" aria-label="Ferramentas da área selecionada" data-section="${esc(section)}" data-account="${esc(user.id)}" data-group="${selected}">${brand}<div class="panel-heading"><h2 id="panel-title">${esc(groups.find(g=>g.id===selected).name)}</h2><p>Escolha uma ferramenta</p></div><div id="tool-navigation" class="sidebar-scroll" tabindex="0" role="region" aria-label="Ferramentas com rolagem própria">${groups.map(g=>`<nav data-panel-group="${g.id}" aria-label="Ferramentas: ${esc(g.name)}" ${g.id===selected?'':'hidden'}>${g.items.map(([id,label])=>`<a href="#${id}" class="${id===section?'active':''}" ${id===section?'aria-current="page"':''}>${esc(label)}</a>`).join('')}</nav>`).join('')}</div><div class="sidebar-note"><strong>Mosaico ${esc(version)}</strong><p>Dados neste computador.</p><a href="/guia.html#navegacao" target="_blank" rel="noopener">Como usar este menu</a></div></section>`;
 }

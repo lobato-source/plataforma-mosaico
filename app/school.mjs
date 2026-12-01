@@ -2,6 +2,7 @@
 import {assert,id,now,text} from './domain.mjs';
 import {isManager,requireSchool,requireClass,classAllowed,change,putInto,recordAudit,validDate,norm,roles} from './institution.mjs';
 import {validPeriod,periodLabel,lessonPeriod} from '../public/periods.mjs';
+import {policyFor,periodResult,stages} from '../public/education-rules.mjs';
 const str=(v,label,max=2000,required=false)=>text(v??'',label,max,required);
 const year=v=>{assert(Number.isInteger(+v)&&+v>=2000&&+v<=2100,'Ano inválido.');return +v;};
 const pick=(v,choices,label)=>{assert(choices.includes(v),`${label}: opção inválida.`);return v;};
@@ -12,7 +13,9 @@ export function roster(s,u,v){
   const c=find(s,'classes',v);if(c)assert(c.schoolId===schoolId,'Turma de outra escola.',403);
   const subject=str(v.subject,'Disciplina principal',100,true),name=str(v.name,'Turma',120,true),yr=year(v.year);
   assert(!s.classes.some(x=>x.id!==c?.id&&x.schoolId===schoolId&&x.year===yr&&norm(x.name)===norm(name)),'Esta turma já está cadastrada neste ano.');
-  result=putInto(s,'classes',{...c,...change(c,v),schoolId,name,year:yr,subject,subjects:[...new Set([subject,...(v.subjects||c?.subjects||[])])],active:v.active!==false});
+  const stage=pick(v.stage||c?.stage||'regular',Object.keys(stages),'Etapa');
+  if(c&&(c.stage||'regular')!==stage)assert(!s.grades.some(x=>x.classId===c.id)&&!s.careRecords.some(x=>x.classId===c.id)&&!s.studyPlans.some(x=>x.classId===c.id)&&!s.secondCalls.some(x=>x.classId===c.id),'Esta turma já possui registros específicos da etapa.');
+  result=putInto(s,'classes',{...c,...change(c,v),stage,schoolId,name,year:yr,subject,subjects:[...new Set([subject,...(v.subjects||c?.subjects||[])])],active:v.active!==false});
  }else if(v.kind==='student'){
   const c=find(s,'students',v);if(c)assert(c.schoolId===schoolId,'Estudante de outra escola.',403);
   const group=s.classes.find(x=>x.id===v.classId&&x.schoolId===schoolId);assert(group,'Escolha uma turma da escola.');
@@ -66,18 +69,19 @@ export function incident(s,u,v){
  if(existing){existing.incidentIds=incidents.map(x=>x.id);existing.belowThreshold=incidents.length<3;existing.revision++;}
  recordAudit(s,u,v.cancelled?'Intercorrência anulada':'Intercorrência registrada',result.id);return result;
 }
-export function gradeTotal(g){if(g.consolidated!==null&&g.consolidated!==undefined)return +g.consolidated;const vals=g.items.map(x=>x.score===null&&x.noa===null?null:Math.max(x.score??0,x.noa??0));if(vals.some(x=>x===null)&&g.quarterlyNoa===null)return null;return Math.min(10,Math.max(vals.reduce((a,b)=>a+(b??0),0),g.quarterlyNoa??0));}
+export const gradeTotal=periodResult;
 export function grade(s,u,v){
  assert(u.role!=='estudante','Lançamento reservado aos profissionais.',403);const c=requireClass(s,u,v.classId,v.subject);requireSchool(s,u,c.schoolId);
  assert(s.students.some(p=>p.id===v.studentId&&p.schoolId===c.schoolId&&(p.classId===c.id||p.history?.some(h=>h.classId===c.id))),'Estudante fora da turma.');
  assert(validPeriod(s,c.schoolId,+v.year,v.trimester),'Período letivo inválido para esta escola e ano.');
  const yr=year(v.year),t=+v.trimester,current=s.grades.find(x=>x.studentId===v.studentId&&x.classId===c.id&&x.subject===v.subject&&x.trimester===t&&x.year===yr);
  const score=(x,max)=>{if(x===null||x===undefined||x==='')return null;assert(Number.isFinite(+x)&&+x>=0&&+x<=max,'Nota fora da pontuação permitida.');return +x;};
- assert(Array.isArray(v.items)&&v.items.length===3,'Use três avaliações.');const items=v.items.map((x,i)=>({type:str(x.type,`Tipo da Avaliação ${i+1}`,120,true),max:score(x.max,10),score:score(x.score,+x.max),noa:score(x.noa,+x.max)}));
- assert(items.every(x=>x.max>0)&&Math.abs(items.reduce((a,b)=>a+b.max,0)-10)<.001,'A pontuação das três avaliações deve somar 10.');
- const consolidated=score(v.consolidated,10);assert(isManager(u)||consolidated===current?.consolidated||consolidated===null&&current?.consolidated==null,'A substituição de nota consolidada é reservada à gestão.',403);
+ const rule=policyFor(s,c.schoolId,yr);assert(!c.stage||c.stage==='regular','Educação infantil usa acompanhamento descritivo.');
+  assert(Array.isArray(v.items)&&v.items.length===rule.items,'Confira o número de avaliações configurado.');const items=v.items.map((x,i)=>({type:str(x.type,`Tipo da Avaliação ${i+1}`,120,true),unit:str(x.unit??current?.items?.[i]?.unit,'Unidade temática',180),max:score(x.max,rule.max),score:score(x.score,+x.max),noa:score(x.noa,+x.max)}));
+ assert(items.every(x=>x.max>0)&&Math.abs(items.reduce((a,b)=>a+b.max,0)-rule.max)<.001,'A soma das avaliações deve corresponder à escala do período.');
+ const consolidated=score(v.consolidated,rule.max);assert(isManager(u)||consolidated===current?.consolidated||consolidated===null&&current?.consolidated==null,'A substituição de nota consolidada é reservada à gestão.',403);
  assert(isManager(u)||(v.importedAbsences==null?null:+v.importedAbsences)===(current?.importedAbsences??null),'Somente a gestão altera faltas consolidadas importadas.',403);
- const total=putInto(s,'grades',{...change(current,v),schoolId:c.schoolId,classId:c.id,studentId:v.studentId,subject:str(v.subject,'Disciplina',100,true),year:yr,trimester:t,items,quarterlyNoa:score(v.quarterlyNoa,10),consolidated,importedAbsences:v.importedAbsences==null?null:score(v.importedAbsences,2000),authorId:u.id,authorName:u.name});
+ const total=putInto(s,'grades',{...change(current,v),schoolId:c.schoolId,classId:c.id,studentId:v.studentId,subject:str(v.subject,'Disciplina',100,true),year:yr,trimester:t,items,recoveryDate:(v.recoveryDate??current?.recoveryDate)?validDate(v.recoveryDate??current.recoveryDate):'',recoveryStrategy:str(v.recoveryStrategy??current?.recoveryStrategy,'Estratégia de recuperação',1800),recoveryNext:str(v.recoveryNext??current?.recoveryNext,'Devolutiva e novo plano',1800),scoring:current?.scoring||(current?{max:10,mode:'best',trigger:50}:{max:rule.max,mode:rule.recoveryMode,trigger:rule.trigger}),quarterlyNoa:score(v.quarterlyNoa,rule.max),consolidated,importedAbsences:v.importedAbsences==null?null:score(v.importedAbsences,2000),authorId:u.id,authorName:u.name});
  recordAudit(s,u,'Notas atualizadas',total.id);return total;
 }
 export function followup(s,u,v,key='followups'){

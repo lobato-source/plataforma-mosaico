@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {managementFunctions} from './work-areas.mjs';
 // Required indicators follow native constraints, including conditional requirements.
 const fields = {
   'academic': ['kind'], 'academic-filter': ['schoolId', 'year'], network: ['name', 'type'], school: ['networkId', 'name'],
@@ -73,9 +74,27 @@ function syncForm(form) {
       input.required = statuses.some(el => ['JP', 'JV'].includes(el.value));
     }
   }
+  if (kind === 'edu-plan') {
+    const status = form.elements.namedItem('status').value;
+    for(const name of ['series','city','delivered','diagnosis','goals','methodology','assessment','schedule']) required(form, name, status !== 'Rascunho');
+    for(const name of ['finished','outcome']) required(form, name, status === 'Concluída');
+  }
+  if (kind === 'edu-call') {
+    const status = form.elements.namedItem('status').value;
+    required(form, 'scheduled', ['Agendada','Realizada','Não compareceu'].includes(status));
+  }
   if (kind === 'user') {
     const role = form.elements.namedItem('role').value;
     const teacher = role === 'docente';
+    const position = form.elements.namedItem('function');
+    const allowed = role === 'gestao' ? managementFunctions : teacher ? ['Professor(a)'] : ['Equipe da Secretaria de Educação'];
+    for (const option of position.options) {
+      const applies = !option.value || allowed.includes(option.value);
+      option.hidden = !applies;
+      option.disabled = !applies;
+    }
+    if (!allowed.includes(position.value)) position.value = role === 'gestao' ? '' : allowed[0];
+    position.required = role === 'gestao';
     for(const group of form.querySelectorAll('[data-role-only]')){const applies=group.dataset.roleOnly.split(' ').includes(role);group.hidden=!applies;group.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=!applies);}
     const schoolGroup=form.querySelector('[data-required-group=schoolIds]');if(schoolGroup){schoolGroup.hidden=role==='rede';schoolGroup.querySelectorAll('input').forEach(el=>el.disabled=role==='rede');}
     required(form, 'networkId', role === 'rede');

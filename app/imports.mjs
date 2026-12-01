@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {assert,checksum} from './domain.mjs';
 import {requireSchool,norm} from './institution.mjs';
+import {policyFor,initialItems} from '../public/education-rules.mjs';
 import {roster,grade} from './school.mjs';
 function importGroup(s,v,row) {
  const groups=s.classes.filter(c=>c.schoolId===v.schoolId);
@@ -10,6 +11,11 @@ function importGroup(s,v,row) {
   return group;
  }
  const matches=groups.filter(c=>norm(c.name)===norm(row.className));
+ if(matches.length>1 && v.kind==='grades'){
+  const periodMatches=matches.filter(c=>c.year===Number(row.year));
+  assert(periodMatches.length===1,'Confira o nome da turma e o ano do lançamento.');
+  return periodMatches[0];
+ }
  if(matches.length>1 && v.kind==='students'){
   const selected=matches.find(c=>c.id===v.defaultClassId);
   if(selected)return selected;
@@ -44,7 +50,7 @@ function importStudent(s,u,row,group,seen,nameCounts) {
 export function importRows(state,u,v,commit=false){
  requireSchool(state,u,v.schoolId,true);assert(['students','professionals','grades'].includes(v.kind),'Tipo de importação inválido.');
  assert(Array.isArray(v.rows)&&v.rows.length>=1&&v.rows.length<=1000,'Importe de 1 a 1.000 linhas por arquivo.');
- const fingerprint=checksum({classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars});
+ const fingerprint=checksum({classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars,educationPolicies:state.educationPolicies});
  if(commit)assert(v.fingerprint===fingerprint,'A base mudou após a conferência. Confira novamente o arquivo.',409);
  const nameCounts=new Map();
  if(v.kind==='students')for(const row of v.rows){
@@ -68,7 +74,7 @@ export function importRows(state,u,v,commit=false){
    const key=[student.id,group.id,r.subject,r.year,r.trimester].join('|');assert(!seen.has(key),'Nota repetida para estudante, disciplina e período letivo.');seen.add(key);
    const current=s.grades.find(x=>x.studentId===student.id&&x.classId===group.id&&x.subject===r.subject&&x.year===+r.year&&x.trimester===+r.trimester);
    assert(r.grade!==''&&r.grade!==undefined,'Informe a nota final.');
-   grade(s,u,{...current,revision:current?.revision,classId:group.id,studentId:student.id,subject:r.subject,year:+r.year,trimester:+r.trimester,items:current?.items||[3,3,4].map(max=>({max,type:'Não discriminada na origem',score:null,noa:null})),quarterlyNoa:current?.quarterlyNoa??null,consolidated:+String(r.grade).replace(',','.'),importedAbsences:r.absences===''||r.absences===undefined?null:+r.absences});
+   grade(s,u,{...current,revision:current?.revision,classId:group.id,studentId:student.id,subject:r.subject,year:+r.year,trimester:+r.trimester,items:current?.items||initialItems(policyFor(s,group.schoolId,r.year)).map(a=>({...a,type:'Não discriminada na origem'})),quarterlyNoa:current?.quarterlyNoa??null,consolidated:+String(r.grade).replace(',','.'),importedAbsences:r.absences===''||r.absences===undefined?null:+r.absences});
    results.push({line:i+2,status:current?'atualizar':'inserir',name:student.name,message:r.subject+' · período '+r.trimester});
   }
  }catch(e){results.push({line:i+2,status:'erro',name:r.name||r.registration||'',message:e.message});}});
