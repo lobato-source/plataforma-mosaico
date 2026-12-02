@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.5.0';
+export const VERSION='0.5.1';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);

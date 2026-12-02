@@ -59,7 +59,7 @@ export function mapEditor(h,id){
  const root=nodes.find(n=>!n.parent);let selected=root.id;
  if(!existing&&lesson&&!suggestion&&!newForLesson){const prior=s.mindMaps.filter(x=>x.lessonId===lesson.id);if(prior.length)return layout(head('Mapas desta aula',lesson.title)+'<ul>'+prior.map(m=>'<li><a href="#maps/'+esc(m.id)+'">'+esc(m.title)+'</a></li>').join('')+'</ul><a data-work-action="create" href="#maps/new-for-'+esc(lesson.id)+'">Criar outro mapa para esta aula</a>','maps');}
  const toolbar='<div class="actions"><a href="#maps">Meus mapas</a><button type="button" data-work-action="present">Apresentar mapa</button><button type="button" data-work-action="svg">Baixar SVG</button><button type="button" data-work-action="print">Imprimir / PDF</button></div>';
- layout(head('Editor de mapa mental',editing?'Selecione um tópico na figura ou na lista. Cada ramo pode receber texto, anotação e subtópicos.':'Mapa para consulta e apresentação.')+toolbar+
+ layout(head('Editor de mapa mental',editing?'Clique ou toque num tópico para editar o título. Com o teclado, use Enter ou Espaço.':'Mapa para consulta e apresentação.')+toolbar+
   '<div class="form-grid" id="map-link"><label>Turma<select name="classId">'+opts(s.classes,classId)+'</select></label><label>Componente<select name="subject"></select></label><label>Aula vinculada (opcional)<select name="lessonId"></select></label></div>'+
   '<section class="card map-sheet"><div id="map-canvas" tabindex="0" aria-label="Diagrama com rolagem"></div></section><section class="card stack" id="map-controls"><label>Selecionar tópico<select id="map-select"></select></label><div id="map-properties"></div></section>'+
   '<dialog id="map-presentation" aria-labelledby="presentation-title"><header class="row between"><h2 id="presentation-title"></h2><div class="row"><label class="row"><input type="checkbox" id="map-fit" checked>Ajustar à tela</label><button type="button" id="map-back">Voltar ao mapa</button></div></header><div class="map-projection" tabindex="0" aria-label="Mapa para apresentação"></div><p id="projection-note" aria-live="polite"></p></dialog>'+
@@ -77,14 +77,32 @@ export function mapEditor(h,id){
   q('#map-canvas').innerHTML=diagram(nodes,selected);
   q('#map-select').innerHTML=opts(nodes.map(n=>({id:n.id,name:n.label})),selected);
  }
- function select(id){selected=id;properties();redraw();}
- q('#map-canvas').onclick=e=>{const node=e.target.closest('[data-node]');if(node)select(node.dataset.node);};
- q('#map-canvas').onkeydown=e=>{if(['Enter',' '].includes(e.key)&&e.target.closest('[data-node]')){e.preventDefault();select(e.target.closest('[data-node]').dataset.node);}};
- q('#map-select').onchange=e=>select(e.target.value);
+ function select(id, activate = false) {
+  selected = id;
+  properties();
+  redraw();
+  if (activate) {
+   const field = q(editing ? '#node-label' : '#node-heading');
+   field.focus({preventScroll: true});
+   if (editing) field.select();
+   field.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
+ }
+ function activateTopic(event) {
+  const topic = event.target.closest('[data-node]');
+  if (!topic) return;
+  event.preventDefault();
+  select(topic.dataset.node, true);
+ }
+ q('#map-canvas').onclick = activateTopic;
+ q('#map-canvas').onkeydown = event => {
+  if (event.key === 'Enter' || event.key === ' ') activateTopic(event);
+ };
+ q('#map-select').onchange = event => select(event.target.value, true);
  function properties(){
   const n=nodes.find(x=>x.id===selected),children=new Set([n.id]);
   for(let i=0;i<mapMaxDepth;i++)for(const child of nodes)if(children.has(child.parent))children.add(child.id);
-  if(!editing){q('#map-properties').innerHTML='<h3>'+esc(n.label)+'</h3><p>'+esc(n.note)+'</p>';return;}
+  if(!editing){q('#map-properties').innerHTML='<h3 tabindex="-1" id="node-heading">'+esc(n.label)+'</h3><p>'+esc(n.note||'Sem anotação para este tópico.')+'</p>';return;}
   q('#map-properties').innerHTML='<div class="form-grid"><label>Título do tópico<input id="node-label" maxlength="110" value="'+esc(n.label)+'" required></label><label>Cor<select id="node-color">'+opts(mapColors.map((id,i)=>({id,name:['Azul-petróleo','Verde','Ocre','Violeta','Vinho','Índigo'][i]})),n.color)+'</select></label>'+(n.parent?'<label>Ramo de origem<select id="node-parent">'+opts(nodes.filter(other=>!children.has(other.id)).map(x=>({id:x.id,name:x.label})),n.parent)+'</select></label>':'')+'</div><label>Anotação<textarea id="node-note" maxlength="1800">'+esc(n.note)+'</textarea></label><div class="actions"><button type="button" data-work-action="add">Adicionar ramo</button>'+(n.parent?'<button type="button" id="node-remove">Retirar este ramo</button>':'')+'</div>';
   q('#node-label').oninput=e=>{n.label=e.target.value;ctx.setDirty(true);redraw();};q('#node-note').oninput=e=>{n.note=e.target.value;ctx.setDirty(true);redraw();};
   q('#node-color').onchange=e=>{n.color=e.target.value;ctx.setDirty(true);redraw();};
@@ -93,9 +111,9 @@ export function mapEditor(h,id){
     const error=mapTreeError(nodes.map(node=>node.id===n.id?{...node,parent:next}:node));
     if(error){e.target.value=n.parent;ctx.say(error,true);return;}
     n.parent=next;ctx.setDirty(true);select(n.id);
-   };q('#node-remove').onclick=()=>{if(!confirm('Retirar este ramo e os seus subtópicos do rascunho?'))return;const parent=n.parent;for(let i=nodes.length-1;i>=0;i--)if(children.has(nodes[i].id))nodes.splice(i,1);ctx.setDirty(true);select(parent);};}
+   };q('#node-remove').onclick=()=>{if(!confirm('Retirar este ramo e os seus subtópicos do rascunho?'))return;const parent=n.parent;for(let i=nodes.length-1;i>=0;i--)if(children.has(nodes[i].id))nodes.splice(i,1);ctx.setDirty(true);select(parent,true);};}
   q('#map-properties [data-work-action=add]').onclick=()=>{if(nodes.length>=mapMaxNodes){ctx.say('O mapa comporta até 100 tópicos.',true);return;}let depth=0,parent=n;while(parent.parent){depth++;parent=nodes.find(p=>p.id===parent.parent);}if(depth>=mapMaxDepth){ctx.say('Este ramo já contém 12 níveis.',true);return;}
-   const child={id:nid(),parent:n.id,label:'Novo tópico',note:'',color:n.parent?n.color:mapColors[(nodes.length-1)%mapColors.length]};nodes.push(child);ctx.setDirty(true);select(child.id);q('#node-label').focus();q('#node-label').select();};
+   const child={id:nid(),parent:n.id,label:'Novo tópico',note:'',color:n.parent?n.color:mapColors[(nodes.length-1)%mapColors.length]};nodes.push(child);ctx.setDirty(true);select(child.id,true);};
  }
  select(root.id);
  const presentation=q('#map-presentation'),projection=presentation.querySelector('.map-projection');
