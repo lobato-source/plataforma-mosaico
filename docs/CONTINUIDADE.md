@@ -5,3 +5,7 @@
 3. Reproduza o problema pelo fluxo usado pela pessoa que o relatou. Use dados fictícios nos testes. Confira instalação, atualização de uma versão anterior, cópia de segurança e abertura dos registros preservados. Verifique a interface no navegador e informe o ambiente efetivamente testado.
 4. Ao finalizar, atualize o código, o guia e as notas no GitHub. Verifique o commit publicado e o estado da publicação do site. Teste o download, a integridade e a extração do ZIP entregue. Diferencie o que foi testado no pacote, no navegador e em um Windows nativo.
 5. Entregue na conversa os arquivos solicitados e um novo MD de continuidade em cada atualização. Inclua versão, commit, mudanças, testes, pendências e instruções para a próxima conversa. O guia e o MD têm funções diferentes. Registre propostas futuras com indicação do que ainda depende de decisão.
+
+## Registro mais recente
+
+[Continuidade do Mosaico 0.5.1 · 2 de dezembro de 2026](Continuidade_Mosaico_0.5.1.md) reúne as versões, os arquivos, as verificações e os pontos em aberto do piloto.
