@@ -31,6 +31,10 @@ test('matrícula recebe resultados, frequência e avisos da própria etapa',()=>
  assert.match(html,/3,5 \/ 10 · abaixo do mínimo/);assert.match(html,/50% de presença/);
  assert.match(resultsPage(state,person,year),/Aguardando todos os períodos/);
  assert.match(opportunityPage(state,person,true),/OBMEP/);assert.doesNotMatch(opportunityPage(state,person,true),/Enem/);
+ state.classes[0].stage='pre';
+ assert.match(resultsPage(state,person,year,1),/Abaixo do mínimo de 60%/);
+ state.classes[0].stage='creche';
+ assert.doesNotMatch(resultsPage(state,person,year,1),/Abaixo do mínimo de/);
  assert.match(studentSections(person,'avisos'),/aria-current="page">Avisos da escola/);
  assert.ok(!opportunitiesFor('fundamental_iniciais',1).some(x=>x.title.includes('Mirim')));
  assert.ok(opportunitiesFor('fundamental_iniciais',5).some(x=>x.title.includes('Mirim')));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calendarFor,periodLabel} from './periods.mjs';
-import {annualResult,periodResult,policyFor} from './education-rules.mjs';
+import {annualResult,periodResult,policyFor,attendanceMinimum} from './education-rules.mjs';
 import {stages,isInfantStage} from './school-stages.mjs';
 
 export const bulletinKinds={aviso:'Aviso',oportunidade:'Oportunidade'};
@@ -84,9 +84,10 @@ export function resultsPage(s,student,selectedYear,term=''){
   return '<tr><td>'+esc(g.subject)+'</td><td>'+esc(periodLabel(s,student.schoolId,year,g.trimester))+'</td><td'+(low?' class="threshold-low"':'')+'>'+(n==null?'Em aberto':num(n)+' / '+num(g.scoring?.max||rule.max)+(low?' · abaixo do mínimo':''))+'</td></tr>';
  });
  const grades=isInfantStage(group?.stage)?'<p>Esta etapa utiliza acompanhamento descritivo.</p>':rows.length?'<div class="table-wrap"><table><thead><tr><th>Componente</th><th>Período</th><th>Resultado</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p>A escola ainda não registrou notas neste período.</p>';
- const flag=(ratio,min)=>ratio<min?' <span class="threshold-low">Abaixo do mínimo de '+num(min)+'%.</span>':'';
- const score=result.taught?'<p><strong>'+num(100*result.present/result.taught)+'% de presença</strong> nos tempos registrados. '+result.present+' de '+result.taught+' tempos com presença.'+flag(100*result.present/result.taught,rule.attendance)+'</p>':'<p>A escola ainda não registrou chamadas para você neste período.</p>';
- const official=!period&&result.totals?'<p><strong>Consolidado anual conferido pela escola</strong> · '+num(result.totals.taught?100*result.totals.present/result.totals.taught:0)+'% ('+result.totals.present+' de '+result.totals.taught+' tempos).'+flag(100*result.totals.present/result.totals.taught,rule.attendance)+'</p>':'';
+ const minimum=attendanceMinimum(group?.stage,rule);
+ const flag=(ratio,min)=>min!=null&&ratio<min?' <span class="threshold-low">Abaixo do mínimo de '+num(min)+'%.</span>':'';
+ const score=result.taught?'<p><strong>'+num(100*result.present/result.taught)+'% de presença</strong> nos tempos registrados. '+result.present+' de '+result.taught+' tempos com presença.'+flag(100*result.present/result.taught,minimum)+'</p>':'<p>A escola ainda não registrou chamadas para você neste período.</p>';
+ const official=!period&&result.totals?'<p><strong>Consolidado anual conferido pela escola</strong> · '+num(result.totals.taught?100*result.totals.present/result.totals.taught:0)+'% ('+result.totals.present+' de '+result.totals.taught+' tempos).'+flag(100*result.totals.present/result.totals.taught,minimum)+'</p>':'';
  let annual='';
  if(!period&&!isInfantStage(group?.stage)&&result.notes.length){
   const bySubject=new Map();

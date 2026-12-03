@@ -46,6 +46,10 @@ export function annualResult(grades,periods,rule) {
   const sum=values.reduce((a,b)=>a+b,0);
   return Math.round(100*(rule.method==='mean'?sum/values.length:sum))/100;
 }
+export function attendanceMinimum(stage,rule) {
+  if(stage==='creche')return null;
+  return stage==='pre'?60:rule.attendance;
+}
 export function attendanceResult(s,studentId,schoolId,year) {
   const official=(s.frequencyTotals||[]).find(x=>x.schoolId===schoolId&&x.year===+year&&x.studentId===studentId);
   if(official)return {percent:100*official.present/official.taught,present:official.present,taught:official.taught,official:true};

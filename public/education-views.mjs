@@ -2,7 +2,7 @@
 import {isGradedStage,isInfantStage,classSeries} from './school-stages.mjs';
 import {calendarFor} from './periods.mjs';
 import {applicablePlanFields,planSeries,planSources,planTextFields,suggestPlan} from './plan-suggestions.mjs';
-import {policyFor,initialItems,annualResult,periodResult,attendanceResult,planBlocks,planStages,callStages,careTypes,careCategories,careFields,childRoles} from './education-rules.mjs';
+import {policyFor,initialItems,annualResult,periodResult,attendanceResult,planBlocks,planStages,callStages,careTypes,careCategories,careFields,childRoles,attendanceMinimum} from './education-rules.mjs';
 
 const filters=new Map();
 const display=n=>n==null?'Em aberto':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -120,7 +120,7 @@ export function educationViews(h){
   const {c,f,toolbar}=classFilter(route,old,s.classes,{subject:true});if(!c)return message(route,'Notas e frequência anual','Cadastre ou vincule uma turma.');
   const subjects=componentList(c);if(!subjects.includes(f.subject))f.subject=subjects[0]||c.subject;
   const y=+f.year,rule=policyFor(s,sid,y),terms=periods(c,y),list=people(c,old?.studentId);
-  const isRegular=regular(c),minimum=c.stage==='creche'?null:c.stage==='pre'?60:rule.attendance;
+  const isRegular=regular(c),minimum=attendanceMinimum(c.stage,rule);
   const rows=list.map(p=>{
    const records=s.grades.filter(g=>g.year===y&&g.schoolId===sid&&g.studentId===p.id&&g.subject===f.subject);
    const at=attendanceResult(s,p.id,sid,y),official=s.frequencyTotals.find(x=>x.schoolId===sid&&x.studentId===p.id&&x.year===y);
