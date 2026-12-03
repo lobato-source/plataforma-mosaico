@@ -33,13 +33,16 @@ test('mapas persistem com vínculo de aula e impedem ciclos, vínculo de outra d
 test('direção e coordenações recebem áreas distintas por função e escola',()=>{
  const s=firstState('Escola fictícia','demo'),u=owner({name:'Responsável'}),sid=s.schools[0].id;
  const profile=name=>({id:name,role:'gestao',function:name,name,schoolIds:[sid]});
- for(const role of ['Direção Geral','Direção Adjunta'])assert.equal(areasFor(profile(role)).length,11);
+ assert.equal(areasFor(profile('Direção Geral')).length,11);
+ assert.equal(areasFor(profile('Direção Adjunta')).length,5);
+ assert.ok(!areasFor(profile('Direção Adjunta')).includes('financeira'));
  const financial=schoolWork(s,u,{schoolId:sid,area:'financeira',kind:'Despesa realizada',amount:150.43,status:'Em andamento',title:'Materiais de teste',detail:'Compra de material fictícia.',responsible:'Profissional de teste',date:'2026-12-01'});
  const ped=profile('Coordenação Pedagógica'),educ=profile('Coordenação Educacional');
  assert.throws(()=>schoolWork(s,ped,financial),/outra função/);assert.equal(visibleState(s,ped,sid).state.managementRecords.length,0);
  assert.throws(()=>schoolWork(s,profile('Secretaria'),financial),/outra função/);
  const follow=schoolWork(s,educ,{schoolId:sid,area:'escuta',kind:'Conversa com família',status:'Aguardando retorno',title:'Reunião fictícia',detail:'Escuta e encaminhamento',responsible:'Equipe',date:'2026-12-01'});
- assert.equal(visibleState(s,ped,sid).state.managementRecords[0].id,follow.id);
+ assert.equal(visibleState(s,ped,sid).state.managementRecords.length,0);
+ assert.equal(visibleState(s,educ,sid).state.managementRecords[0].id,follow.id);
  assert.throws(()=>schoolWork(s,educ,{...follow,status:'Concluído',outcome:''}),/resultado/);
  assert.equal(schoolWork(s,educ,{...follow,status:'Concluído',outcome:'Retorno recebido'}).history.length,2);
  assert.throws(()=>schoolWork(s,{...ped,schoolIds:[]},follow),/acesso/);

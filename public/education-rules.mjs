@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {calendarFor} from './periods.mjs';
 
-export const stages={regular:'Ensino fundamental ou médio',pre:'Pré-escola',creche:'Creche'};
+export {stages} from './school-stages.mjs';
 export function policyFor(s,schoolId,year) {
   const networkId=s.schools.find(x=>x.id===schoolId)?.networkId;
   const matches=(s.educationPolicies||[]).filter(x=>x.year===+year);

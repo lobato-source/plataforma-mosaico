@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {isGradedStage,isInfantStage,classSeries} from './school-stages.mjs';
 import {calendarFor} from './periods.mjs';
+import {applicablePlanFields,planSeries,planSources,planTextFields,suggestPlan} from './plan-suggestions.mjs';
 import {policyFor,initialItems,annualResult,periodResult,attendanceResult,planBlocks,planStages,callStages,careTypes,careCategories,careFields,childRoles} from './education-rules.mjs';
 
 const filters=new Map();
@@ -11,6 +13,42 @@ const blank=option('','Selecione');
 const qs=s=>document.querySelector(s);
 const dateLabel=s=>s?s.split('-').reverse().join('/'):'';
 const twoDigit='step="0.01" required';
+const suggestionLabels={diagnosis:'sondagem',goals:'metas',methodology:'metodologia',assessment:'avaliação',schedule:'cronograma'};
+
+export function wirePlanSuggestions(form,terms,setDirty){
+ if(!form)return;
+ const fields=form.elements;
+ const notice=form.querySelector('[data-plan-feedback]');
+ const source=form.querySelector('[data-plan-source]');
+ const previous={};
+ form.querySelector('[data-fill-plan]').onclick=()=>{
+  if(!fields.series.value.trim()||!fields.subject.value.trim()){
+   notice.textContent='Informe a série e o componente curricular para preparar a sugestão.';
+   (fields.series.value.trim()?fields.subject:fields.series).focus();
+   return;
+  }
+  const periods=[...form.querySelectorAll('input[name="periods"]:checked')].map(box=>terms.find(t=>t.number===Number(box.value))?.label).filter(Boolean);
+  const reference=fields.curriculumObjective.value;
+  const generated=suggestPlan({series:fields.series.value,subject:fields.subject.value,reference,periods});
+  const values=Object.fromEntries(planTextFields.map(key=>[key,fields[key].value]));
+  const changed=applicablePlanFields(values,previous,generated);
+  if(!changed.length){
+   notice.textContent='Os campos preenchidos já estão em dia. Para receber uma nova sugestão em um campo, apague o texto dele e use o botão novamente.';
+   return;
+  }
+  for(const key of changed){
+   fields[key].value=generated[key];
+   previous[key]=generated[key];
+  }
+  const evidence=[fields.subject.value+' · '+fields.series.value,generated.source];
+  if(reference.trim())evidence.push('Objetivo local usado: '+reference.trim());
+  evidence.push('Campos sugeridos: '+changed.map(key=>suggestionLabels[key]).join(', ')+'.');
+  fields.suggestionSource.value=evidence.join(' ');
+  source.textContent=fields.suggestionSource.value;
+  notice.textContent=changed.length===1?'Um campo preenchido. Revise o texto antes de salvar.':changed.length+' campos preenchidos. Revise os textos antes de salvar.';
+  setDirty(true);
+ };
+}
 function statusCell(value,limit,suffix=''){
  if(value==null)return '<span class="muted">Em aberto</span>';
  const low=limit!=null&&value<limit;
@@ -21,7 +59,7 @@ export function educationViews(h){
  const {state,user,schoolId,layout,head,form,sel,inp,area,hidden,stamp,table,esc,opts,empty,exports,save,ctx,today,yr,sorted,management}=h;
  const s=state(),u=user(),sid=schoolId(),school=s.schools.find(x=>x.id===sid);
  const professional=['admin','gestao','docente'].includes(u.role);
- const regular=c=>!c.stage||c.stage==='regular';
+ const regular=c=>isGradedStage(c.stage);
  const periods=(c,y)=>calendarFor(s,c.schoolId,y).periods;
  const componentList=c=>management()?[...new Set([c.subject,...(c.subjects||[]),...s.subjects.filter(x=>x.active).map(x=>x.name)])]:[...new Set((u.assignments||[]).filter(a=>a.classId===c.id).map(a=>a.subject))];
  const key=(route)=>[u.id,sid,route].join('|');
@@ -110,10 +148,18 @@ export function educationViews(h){
   const rows=s.studyPlans.filter(x=>showAll?x.targetYear===y:x.classId===c.id&&(x.year===y||x.targetYear===y)).map(x=>[esc(x.studentName),esc(x.className),esc(x.subject),x.year+' / '+x.targetYear,esc(x.status),dateLabel(x.delivered),'<a href="#plans/'+esc(x.id)+'">Abrir plano</a>']);
   const selectedCouncil=old?.councilId||council?.id||'';
   const fields=stamp(old)+hidden('year',y)+hidden('classId',c.id)+'<div class="form-grid">'+sel('Estudante','studentId',list,old?.studentId)+
-   sel('Componente curricular','subject',old?[old.subject]:componentList(c),old?.subject)+inp('Série','series',old?.series,'text','maxlength="100"')+
+   sel('Componente curricular','subject',old?[old.subject]:componentList(c),old?.subject)+inp('Série','series',old?.series??classSeries(c),'text','list="plan-series" maxlength="100" placeholder="Escolha ou escreva a série"')+
+   '<datalist id="plan-series">'+planSeries.map(series=>'<option value="'+esc(series)+'"></option>').join('')+'</datalist>'+
    inp('Docente responsável','teacher',old?.teacher||u.name,'text',u.role==='docente'?'readonly':'required maxlength="180"')+inp('Ano de execução da dependência','targetYear',old?.targetYear||y+1,'number','required min="'+y+'" max="2100"')+
    sel('Conselho de classe relacionado','councilId',[option('','Sem vínculo com ata'),...s.councils.filter(x=>x.classId===c.id&&x.year===y).map(x=>option(x.id,dateLabel(x.date)+' · '+x.status))],selectedCouncil)+'</div>'+
    '<fieldset><legend>Períodos de origem da recomposição</legend>'+terms.map(t=>'<label class="row"><input type="checkbox" name="periods" value="'+t.number+'" '+(old?.periods.includes(t.number)?'checked':'')+'>'+esc(t.label)+'</label>').join('')+'</fieldset>'+
+   '<fieldset class="stack"><legend>Pré-preenchimento do plano</legend>'+
+   area('Objetivo do currículo da escola ou da rede (opcional)','curriculumObjective',old?.curriculumObjective,'maxlength="800" placeholder="Ex.: comparar relatos sobre memória coletiva e identificar seus pontos de vista."')+
+   '<div class="actions"><button type="button" class="primary" data-fill-plan>Preencher pela série e disciplina</button></div>'+
+   '<p class="hint" data-plan-feedback aria-live="polite">Escolha a série e o componente. Você pode editar cada sugestão. Textos que você já escreveu são preservados.</p>'+
+   hidden('suggestionSource',old?.suggestionSource||'')+
+   '<details><summary>Origem das sugestões e referências curriculares</summary><p data-plan-source>'+esc(old?.suggestionSource||'Os exemplos de atividade são propostas do Mosaico. A escola decide a sequência da série. O objetivo local, quando informado, orienta a sugestão.')+'</p>'+
+   '<ul>'+planSources.map(ref=>'<li><a target="_blank" rel="noopener noreferrer" href="'+esc(ref.url)+'">'+esc(ref.label)+'</a></li>').join('')+'</ul></details></fieldset>'+
    area('Aprendizagens ainda não consolidadas','diagnosis',old?.diagnosis,'maxlength="2500"')+
    Object.entries(planBlocks).map(([k,label])=>area(label,k,old?.[k],'maxlength="3500"')).join('')+
    '<p class="hint">Confira o calendário do próximo período letivo ao definir os prazos de execução.</p>'+
@@ -123,11 +169,12 @@ export function educationViews(h){
    area('Acompanhamento e resultado','outcome',old?.outcome,'maxlength="2500"');
   const reports=old?'<section class="card stack" id="plan-export"><h2>Plano para entrega e assinatura</h2>'+
    sel('Assinatura institucional no documento','planSigner',['Coordenação pedagógica','Direção'],'Coordenação pedagógica')+
-   exports('study-plan',{id:old.id})+'<details><summary>Histórico de acompanhamento</summary>'+old.history.map(x=>'<p>'+esc(x.at.slice(0,10)+' · '+x.by+' · '+x.status)+'</p>').join('')+'</details></section>':'';
+   exports('study-plan',{id:old.id})+'<details><summary>Histórico de acompanhamento</summary>'+old.history.map(x=>'<p>'+esc(x.at.slice(0,10)+' · '+x.by+' · '+x.status)+'</p>'+(x.suggestionSource?'<p class="hint">'+esc(x.suggestionSource)+'</p>':'')).join('')+'</details></section>':'';
   layout(head('Dependências e planos de estudos','Registre uma dependência por estudante e componente. A entrega no conselho e a formalização no ano de execução têm datas próprias.')+toolbar+guidance(policyFor(s,sid,y).planGuidance)+
    table(['Estudante','Turma de origem','Componente','Origem / execução','Situação','Entrega','Plano'],rows)+reports+(old?'<a href="#plans">Criar outro plano</a>':'')+
    (list.length&&old?.status!=='Concluída'?form('edu-plan','<h2>'+(old?'Editar':'Preparar')+' plano individual de estudos</h2>'+fields,'Salvar plano'):!list.length?empty('Cadastre estudantes na turma para preparar um plano.'):'') ,route);wireFilter(route,plans);
   const signer=qs('#plan-export select[name="planSigner"]');
+  wirePlanSuggestions(qs('form[data-form="edu-plan"]'),terms,ctx?.setDirty);
   if(signer)signer.onchange=()=>{
    const button=qs('#plan-export button[data-x="export"]');
    button.dataset.spec=JSON.stringify({kind:'study-plan',id:old.id,signer:signer.value});
@@ -155,7 +202,7 @@ export function educationViews(h){
  function care(id){
   const route='care',old=s.careRecords.find(x=>x.id===id);
   if(!professional)return message(route,'Educação infantil','Área da equipe escolar.');
-  const {c,f,toolbar}=classFilter(route,old,s.classes.filter(c=>!regular(c)));
+  const {c,f,toolbar}=classFilter(route,old,s.classes.filter(c=>isInfantStage(c.stage)));
   if(!c)return layout(head('Educação infantil','Para abrir o caderno de registros, a gestão deve indicar Creche ou Pré-escola na etapa da turma.')+'<a class="button" href="#classes">Abrir Turmas e estudantes</a>',route);
   const children=old?.children||[],y=+f.year;
   const classRecords=s.careRecords.filter(x=>x.classId===c.id);

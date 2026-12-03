@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {managementProfiles} from './management-profiles.mjs';
 export const workAreas={
  pedagogica:{name:'Pedagógica',types:['Acompanhamento de indicadores','Plano de ação pedagógica','Conselho de classe','Avaliação institucional']},
  documental:{name:'Administrativa e documental',types:['Protocolo','Ofício ou documento recebido','Documento expedido','Prazo de resposta']},
@@ -12,16 +13,31 @@ export const workAreas={
  aprendizagem:{name:'Aprendizagem e permanência',types:['Análise de resultados','Portfólio e evidências','Intervenção pedagógica','Busca ativa e permanência','Avaliação dos apoios']},
  escuta:{name:'Famílias, escuta e mediação',types:['Escuta de estudante','Conversa com família','Mediação de conflito','Articulação com direção','Retorno à comunidade']},
 };
-const portfolios={
- 'Direção Geral':Object.keys(workAreas),'Direção Adjunta':Object.keys(workAreas),
- 'Coordenação Pedagógica':['pedagogica','curriculo','equipe','aprendizagem','comunidade','escuta'],
- 'Coordenação Educacional':['pedagogica','aprendizagem','escuta','comunidade','curriculo'],
- 'Secretaria':['documental','comunidade'],
-};
-export const managementFunctions=Object.keys(portfolios);
+export const managementFunctions=[...Object.values(managementProfiles).map(p=>p.label),'Secretaria'];
+export function managementForNetwork(network,position){
+ if(position==='Secretaria')return {label:'Secretaria',description:'Documentação escolar e comunicação da unidade.',domains:['documental','comunidade']};
+ const match=Object.entries(managementProfiles).find(([,p])=>p.label===position);
+ if(!match)return null;
+ const [key,base]=match;
+ const override=network?.managementRules?.[key];
+ return override?{...base,label:override.label,domains:override.domains}:base;
+}
 export function areasFor(user){
  if(user.role==='admin')return Object.keys(workAreas);
- return user.role==='gestao'&&Object.hasOwn(portfolios,user.function)?portfolios[user.function]:[];
+ if(user.role!=='gestao')return [];
+ return user.managementDomains||managementForNetwork(null,user.function)?.domains||[];
+}
+export function domainAllowed(user,...domains){
+ return user.role==='admin'||user.role==='gestao'&&domains.some(key=>areasFor(user).includes(key));
+}
+export function officeKey(user){
+ if(user.role!=='gestao')return '';
+ if(user.function==='Secretaria')return 'secretaria';
+ return Object.keys(managementProfiles).find(key=>managementProfiles[key].label===user.function)||'';
+}
+export function canReadOffice(user,record){
+ const office=officeKey(user);
+ return user.role==='admin'||user.role==='gestao'&&areasFor(user).includes(record.area)&&(!record.office||record.office===office||office==='direcao_geral');
 }
 export const workStatus=['A planejar','Em andamento','Aguardando retorno','Concluído'];
 export const mapColors=['#245e7a','#126b62','#825429','#754e82','#943b48','#365395'];

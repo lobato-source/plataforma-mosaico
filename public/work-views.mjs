@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import {areasFor,workAreas,workStatus} from './work-areas.mjs';
+import {managementProfiles} from './management-profiles.mjs';
+import {areasFor,workAreas,workStatus,managementForNetwork,officeKey} from './work-areas.mjs';
 import {extractIdeas} from './local-analysis.mjs';
 import {mapEditor,suggestMap} from './map-editor.mjs';
 
@@ -31,21 +32,28 @@ export function workViews(h){
   }catch(err){ctx.say(err.message,true);}};
  }
  function management(id){
-  const areas=areasFor(u);
-  if(!areas.length)return layout(head('Direção e coordenações','As áreas deste painel dependem da função atribuída à conta pela administração.'),'management');
-  const k=u.id+'|'+sid;if(!filters.has(k))filters.set(k,{area:areas[0],year:yr(),status:''});const f=filters.get(k);
   const old=s.managementRecords.find(r=>r.id===id);
+  const net=s.networks.find(n=>s.schools.some(sc=>sc.id===sid&&sc.networkId===n.id));
+  const requested=id?.startsWith('funcao-')?id.slice(7):'';
+  const office=u.role==='admin'?(old?.office||(Object.hasOwn(managementProfiles,requested)?requested:'')):officeKey(u);
+  const specOffice=managementForNetwork(net,managementProfiles[office]?.label||(office==='secretaria'?'Secretaria':''));
+  const areas=specOffice?.domains||areasFor(u);
+  const nav=u.role==='admin'?'<nav class="office-nav" aria-label="Espaços da gestão"><a href="#management" '+(!office?'aria-current="page"':'')+'>Visão da escola</a>'+
+   Object.entries(managementProfiles).map(([key,p])=>'<a '+(key===office?'aria-current="page"':'')+' href="#management/funcao-'+key+'">'+esc(managementForNetwork(net,p.label).label)+'</a>').join('')+'</nav><a href="#management-policy/'+esc(net?.id||'')+'">Configurar atribuições desta rede</a>':'';
+  const title=specOffice?.label||'Gestão da escola',description=specOffice?.description||'Selecione uma função para abrir suas atribuições e registros.';
+  if(!areas.length)return layout(head(title,'A rede ainda não atribuiu áreas a esta função.')+nav,'management');
+  const k=[u.id,u.profileId,sid,office].join('|');if(!filters.has(k))filters.set(k,{area:areas[0],year:yr(),status:''});const f=filters.get(k);
   if(old){f.area=old.area;f.year=+old.date.slice(0,4);}
   if(!areas.includes(f.area))f.area=areas[0];
-  const spec=workAreas[f.area],all=s.managementRecords.filter(r=>r.area===f.area&&+r.date.slice(0,4)===+f.year);
+  const spec=workAreas[f.area],all=s.managementRecords.filter(r=>r.area===f.area&&(!office||!r.office||r.office===office||u.role==='gestao'&&office==='direcao_geral')&&+r.date.slice(0,4)===+f.year);
   const list=all.filter(x=>!f.status||x.status===f.status).sort((a,b)=>(a.due||a.date).localeCompare(b.due||b.date));
   const filter='<div class="toolbar" id="team-filters">'+sel('Área de trabalho','area',areas.map(id=>op(id,workAreas[id].name)),f.area)+inp('Ano','year',f.year,'number','min="2000" max="2100" required')+sel('Situação','status',[op('','Todas'),...workStatus.map(t=>op(t,t))],f.status)+'</div>';
   const balance=type=>all.filter(x=>x.kind===type).reduce((a,r)=>a+(r.amount||0),0);
   const summary=f.area==='financeira'?'<section class="card stack"><h2>Controle financeiro do ano</h2>'+table(['Orçamento previsto','Receitas registradas','Despesas previstas','Despesas realizadas','Saldo de receitas e despesas'],[[...['Orçamento previsto','Receita realizada','Despesa prevista','Despesa realizada'].map(x=>currency(balance(x))),currency(balance('Receita realizada')-balance('Despesa realizada'))]])+'<p class="hint">Valores em reais referentes aos registros desta escola.</p></section>':'';
   const links={pedagogica:[['indicators','Notas e frequência'],['councils','Conselhos']],curriculo:[['lessons','Planejamentos docentes'],['maps','Mapas mentais']],equipe:[['lessons','Aulas para observação'],['councils','Pautas e conselhos']],aprendizagem:[['indicators','Indicadores por turma'],['plans','Planos individuais'],['care','Caderno da infância']],escuta:[['requests','Conversas com responsáveis'],['followups','Encaminhamentos']],comunidade:[['mural','Mural escolar'],['requests','Solicitações de conversa']],infraestrutura:[['resources','Recursos e reservas']],pessoas:[['professionals','Profissionais e vínculos']]};
-  const records=table(['Assunto','Tipo','Responsável','Prazo','Situação','Registro'],list.map(x=>[esc(x.title),esc(x.kind),esc(x.responsible),esc(x.due||'—'),esc(x.status)+(x.due&&x.due<today()&&x.status!=='Concluído'?' · prazo vencido':''),'<a href="#management/'+esc(x.id)+'">Abrir</a>']));
+  const records=table(['Assunto','Tipo','Responsável','Prazo','Situação','Registro'],list.map(x=>[esc(x.title),esc(x.kind),esc(x.responsible),esc(x.due||'—'),esc(x.status)+(x.due&&x.due<today()&&x.status!=='Concluído'?' · prazo vencido':''),'<a href="#management/'+esc(x.id)+'">Editar</a>']));
   const classes=[op('','Sem vínculo com turma'),...s.classes];
-  const changeForm=stamp(old)+hidden('schoolId',sid)+hidden('area',f.area)+'<div class="form-grid">'+sel('Tipo de registro','kind',spec.types,old?.kind)+
+  const changeForm=stamp(old)+hidden('schoolId',sid)+hidden('office',office)+hidden('area',f.area)+'<div class="form-grid">'+sel('Tipo de registro','kind',spec.types,old?.kind)+
    inp('Assunto','title',old?.title,'text','required maxlength="180"')+inp('Data do registro','date',old?.date||(f.year===yr()?today():f.year+'-01-01'),'date','required')+
    inp('Responsável pela ação','responsible',old?.responsible||u.name,'text','required maxlength="180"')+inp('Prazo','due',old?.due,'date')+sel('Situação','status',workStatus,old?.status)+
    (f.area==='financeira'?'<div id="financial-amount">'+inp('Valor em reais','amount',old?.amount??'','number','min="0" max="1000000000000" step="0.01"')+'</div>':'')+
@@ -55,7 +63,7 @@ export function workViews(h){
    '<fieldset><legend>Documentos do registro</legend>'+(old?.materials||[]).map(m=>'<label class="row"><input type="checkbox" name="keepFile" value="'+esc(m.hash)+'" checked>Manter <a download href="/api/management-records/'+esc(old.id)+'/materials/'+esc(m.hash)+'">'+esc(m.name)+'</a></label>').join('')+
    '<label>Anexar documentos (até cinco arquivos de 10 MB cada)<input name="files" type="file" multiple accept=".pdf,.docx,.odt,.pptx,.odp,.xlsx,.ods,.csv,.txt,.md,.jpg,.jpeg,.png"></label></fieldset>';
   const history=old?'<details class="card"><summary>Histórico da ação</summary>'+old.history.map(e=>'<p>'+esc(e.at.slice(0,10)+' · '+e.by+' · '+e.status)+'</p>').join('')+'</details>':'';
-  layout(head('Direção e coordenações','Registros da escola selecionada. O painel abre as áreas correspondentes à sua função.')+filter+'<div class="actions">'+(links[f.area]||[]).map(([link,label])=>'<a href="#'+link+'">'+label+'</a>').join('')+'</div>'+summary+
+  layout(head(title,description)+nav+filter+'<div class="actions">'+(links[f.area]||[]).map(([link,label])=>'<a href="#'+link+'">'+label+'</a>').join('')+'</div>'+summary+
    '<section class="card stack"><div class="row between"><h2>'+esc(spec.name)+'</h2><button type="button" data-work-action="new-work">Novo acompanhamento</button></div>'+records+'</section>'+history+
    form('work-record','<h2>'+(old?'Editar registro':'Novo registro')+'</h2>'+changeForm,'Salvar registro de gestão'),'management');
   const fm=q('[data-form=work-record]'),csel=fm.elements.classId;

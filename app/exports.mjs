@@ -1,28 +1,55 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {stages,classSeries} from '../public/school-stages.mjs';
 import fs from 'node:fs';
 import JSZip from '../public/vendor/jszip.min.cjs';
 import PDFLib from './vendor/pdf-lib.cjs';
+import {amendmentType} from '../public/record-editing.mjs';
 import {embeddedFont} from './embedded-fonts.mjs';
 import {assert,now} from './domain.mjs';
 import {careDocument,planDocument,planPdf} from './pedagogical-exports.mjs';
 import {gradeTotal} from './school.mjs';
 import {norm} from './institution.mjs';
+import {followupIndex} from './followup-class.mjs';
 import {periodLabel,lessonPeriod} from '../public/periods.mjs';
 const {PDFDocument,rgb,PDFName,PDFString}=PDFLib;
 const xml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const date=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'';
 export const fileName=v=>String(v).normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,180);
 const footer='Mosaico · AlcateIA | Rodolfo Lobato · Desenvolvimento e Suporte';
+const amendmentCollections=new Set(['reports','councils','studyPlans','secondCalls','careRecords','incidents']);
+function amendmentDocument(kind,record,school){
+ const label=amendmentType(kind,record);
+ assert(label&&record.amendments?.length,'Este registro não possui adendos.',404);
+ const time=item=>new Date(item.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+ return {kind:'amendments',title:'Adendos · '+label,school,filename:fileName('Adendos_'+record.id),document:true,
+  lines:['Registro original '+record.id+' · revisão '+record.revision,'Cada adendo identifica a autoria da correção. As assinaturas do documento original correspondem à revisão indicada.'],
+  columns:['Adendo','Data e hora (Brasília)','Autoria e função','Retificação'],
+  rows:record.amendments.map((a,i)=>[i+1,time(a),a.author+' · '+a.role,a.note])};
+}
+function attachAmendments(doc,kind,record){
+ if(!record?.amendments?.length)return doc;
+ const annex=amendmentDocument(kind,record,doc.school);
+ doc.annex=annex;
+ doc.lines.push(annex.title,...annex.lines,...annex.rows.map(([n,date,author,note])=>n+'. '+date+' · '+author+' — '+note));
+ return doc;
+}
 export function exportData(s,u,v){
  if(['early-report','study-plan'].includes(v.kind)){
   assert(['admin','gestao','docente'].includes(u.role),'Exportação reservada à equipe escolar.',403);
   const doc=v.kind==='study-plan'?planDocument(s,v):careDocument(s,v);
-  doc.filename=fileName(doc.filename);return doc;
+  doc.filename=fileName(doc.filename);return v.kind==='study-plan'?attachAmendments(doc,'studyPlans',s.studyPlans.find(x=>x.id===v.id)):doc;
  }
  const school=s.schools.find(x=>x.id===v.schoolId)||s.schools[0];let title='',columns=[],rows=[],lines=[],filename='';
  const name=id=>s.students.find(p=>p.id===id)?.name||'Estudante';const cls=id=>s.classes.find(c=>c.id===id)?.name||'';
+ if(v.kind==='amendments'){
+  assert(['admin','gestao','docente'].includes(u.role),'Consulta de adendos reservada à equipe escolar.',403);
+  assert(amendmentCollections.has(v.collection),'Tipo de registro inválido.');
+  const record=s[v.collection].find(item=>item.id===v.id);
+  assert(record,'Registro não encontrado neste acesso.',404);
+  return amendmentDocument(v.collection,record,school?.name||'Mosaico');
+ }
  if(v.kind==='students'){
-  assert(u.role!=='estudante'&&u.role!=='rede','Exportação indisponível neste perfil.',403);title='Estudantes por turma';columns=['Matrícula','Estudante','Turma','Situação'];rows=s.students.filter(p=>!v.classId||p.classId===v.classId).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>[p.registration,p.name,cls(p.classId),p.status]);
+  assert(u.role!=='estudante'&&u.role!=='rede','Exportação indisponível neste perfil.',403);title='Estudantes por turma';columns=['Matrícula','Estudante','Turma','Situação','Etapa','Ano ou série de escolaridade','Ano letivo'];rows=s.students.filter(p=>!v.classId||p.classId===v.classId).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>{const c=s.classes.find(g=>g.id===p.classId);return [p.registration,p.name,c?.name||'',p.status,stages[c?.stage||'regular'],classSeries(c),c?.year||''];});
  }else if(v.kind==='grades'){
   assert(u.role!=='rede','Exportação indisponível neste perfil.',403);title='Notas e faltas por período letivo';columns=['Matrícula','Estudante','Turma','Disciplina','Ano','Período (número)','Período letivo','Nota final','Faltas','Origem das faltas','Oferta de recuperação','Estratégia','Devolutiva / novo plano'];rows=s.grades.filter(g=>(!v.classId||g.classId===v.classId)&&(!v.trimester||g.trimester===+v.trimester)&&(!v.year||g.year===+v.year)&&(!v.subject||g.subject===v.subject)).map(g=>{
    const lessons=new Set(s.lessons.filter(l=>l.classId===g.classId&&l.subject===g.subject&&l.trimester===g.trimester&&+l.date.slice(0,4)===g.year).map(l=>l.id));const abs=s.attendance.filter(a=>a.studentId===g.studentId&&lessons.has(a.lessonId)).flatMap(a=>a.statuses).filter(x=>x!=='P').length;
@@ -42,13 +69,17 @@ export function exportData(s,u,v){
   lines.push('O(a) professor(a) está à disposição dos pais/responsáveis para esclarecimentos pelos canais da escola.');
   lines.push(...signatureLines(r));
  }else if(v.kind==='council'){
-  const c=s.councils.find(x=>x.id===v.id);assert(c,'Conselho não encontrado ou não autorizado.',404);title='Conselho de classe · '+cls(c.classId);lines=[`Data: ${date(c.date)} | Ano: ${c.year} | ${periodLabel(s,c.schoolId,c.year,c.trimester)} | ${c.status}`,c.summary,...signatureLines(c)];columns=['Estudante','Avanços','Dificuldades','Encaminhamento','Responsável / Prazo','Situação'];rows=c.entries.map(x=>[name(x.studentId),x.strengths,x.difficulties,x.actions,x.responsible+(x.deadline?' · '+date(x.deadline):''),x.status]);
+  const c=s.councils.find(x=>x.id===v.id);assert(c,'Conselho não encontrado ou não autorizado.',404);title='Conselho de classe · '+cls(c.classId);lines=[`Data: ${date(c.date)} | Ano: ${c.year} | ${periodLabel(s,c.schoolId,c.year,c.trimester)} | ${c.status}`,c.summary,...signatureLines(c)];const hasNotes=c.entries.some(entry=>entry.observations);
+  columns=['Estudante','Avanços','Dificuldades','Encaminhamento','Responsável / Prazo','Situação',...(hasNotes?['Observações']:[])];
+  rows=c.entries.map(x=>[x.studentName||name(x.studentId),x.strengths,x.difficulties,x.actions,x.responsible+(x.deadline?' · '+date(x.deadline):''),x.status,...(hasNotes?[x.observations||'']:[])]);
  }else if(v.kind==='requests'){
-  title='Solicitações de conversa';columns=['Estudante','Turma','Período letivo','Motivo','Situação','Retorno'];rows=s.requests.filter(x=>!v.classId||s.students.find(p=>p.id===x.studentId)?.classId===v.classId).map(x=>[name(x.studentId),cls(s.students.find(p=>p.id===x.studentId)?.classId),periodLabel(s,x.schoolId,x.year,x.trimester),x.reason,x.status,x.notes]);
+  title='Solicitações de conversa';columns=['Estudante','Turma','Período letivo','Motivo','Situação','Retorno'];const tracking=followupIndex(s);rows=s.requests.filter(x=>!v.classId||tracking.resolve(x)===v.classId).map(x=>[x.studentName||name(x.studentId),cls(tracking.resolve(x)),periodLabel(s,x.schoolId,x.year,x.trimester),x.reason,x.status,x.notes]);
  }else if(v.kind==='bulletins'){
   title='Mural escolar';columns=['Data','Título','Informações'];rows=s.bulletins.map(x=>[date(x.date),x.title,x.body]);
  }else assert(false,'Tipo de exportação inválido.');
- return {kind:v.kind,title,school:school?.name||'Mosaico',columns,rows,lines,document:['report','council'].includes(v.kind),filename:fileName(filename||title+'_'+(v.classId?cls(v.classId)+'_':'')+now().slice(0,10))};
+ const doc={kind:v.kind,title,school:school?.name||'Mosaico',columns,rows,lines,document:['report','council'].includes(v.kind),filename:fileName(filename||title+'_'+(v.classId?cls(v.classId)+'_':'')+now().slice(0,10))};
+ const collection={report:'reports',council:'councils'}[v.kind];
+ return collection?attachAmendments(doc,collection,s[collection].find(x=>x.id===v.id)):doc;
 }
 function signatureLines(r){return r.signatures.length?r.signatures.map(x=>`Assinado eletronicamente por ${x.name} · ${x.role} · ${new Date(x.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} (Brasília). Registro ${r.id}.`):['Documento ainda sem assinatura.'];}
 export async function pdfFile(d){
@@ -72,5 +103,14 @@ async function docxFile(d){const z=new JSZip(),w='http://schemas.openxmlformats.
  const body=[d.school,d.title,...d.lines].map(paragraph).join('')+`<w:tbl><w:tblPr><w:tblBorders><w:bottom w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${[d.columns,...d.rows].map(r=>'<w:tr>'+r.map(x=>'<w:tc>'+String(x??'').split('\n').map(paragraph).join('')+'</w:tc>').join('')+'</w:tr>').join('')}</w:tbl>`+p(footer);
  z.file('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');z.file('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');z.file('word/document.xml',`<w:document xmlns:w="${w}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:bottom="850" w:left="850" w:right="850"/></w:sectPr></w:body></w:document>`);z.file('word/_rels/document.xml.rels',`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`);return z.generateAsync({type:'nodebuffer',compression:'DEFLATE'});
 }
-export async function exportFile(d,format){assert(['pdf','xlsx','docx','csv'].includes(format),'Formato de exportação inválido.');const builders={pdf:d.kind==='study-plan'?planPdf:pdfFile,xlsx:xlsxFile,docx:docxFile,csv:csvFile},types={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',csv:'text/csv; charset=utf-8'};return {bytes:await builders[format](d),type:types[format],filename:d.filename+'.'+format};}
+async function planWithAnnex(plan){
+ const source=await planPdf(plan);
+ if(!plan.annex)return source;
+ const result=await PDFDocument.load(source);
+ const annex=await PDFDocument.load(await pdfFile(plan.annex));
+ const pages=await result.copyPages(annex,annex.getPageIndices());
+ for(const page of pages)result.addPage(page);
+ return Buffer.from(await result.save());
+}
+export async function exportFile(d,format){assert(['pdf','xlsx','docx','csv'].includes(format),'Formato de exportação inválido.');const builders={pdf:d.kind==='study-plan'?planWithAnnex:pdfFile,xlsx:xlsxFile,docx:docxFile,csv:csvFile},types={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',csv:'text/csv; charset=utf-8'};return {bytes:await builders[format](d),type:types[format],filename:d.filename+'.'+format};}
 export async function zipReports(s,u,v){assert(Array.isArray(v.ids)&&v.ids.length>=1&&v.ids.length<=50,'Selecione de 1 a 50 relatórios.');const z=new JSZip();for(const id of v.ids){const r=exportData(s,u,{...v,kind:'report',id}),f=await exportFile(r,v.format||'pdf');z.file(f.filename.replace(/\.([^.]+)$/,`_${id.slice(0,8)}.$1`),f.bytes);}return {bytes:await z.generateAsync({type:'nodebuffer',compression:'DEFLATE'}),type:'application/zip',filename:'Mosaico_Relatorios_'+now().slice(0,10)+'.zip'};}

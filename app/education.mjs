@@ -4,6 +4,7 @@ import {requireSchool,requireClass,validDate,change,putInto,recordAudit,isManage
 import {calendarFor,validPeriod} from '../public/periods.mjs';
 import {policyFor,planStages,planBlocks,callStages,careTypes,careCategories,careFields,childRoles,initialItems} from '../public/education-rules.mjs';
 import {grade} from './school.mjs';
+import {isGradedStage,isInfantStage,classSeries} from '../public/school-stages.mjs';
 
 const field=(x,name,max=2500,required=false)=>text(x??'',name,max,required);
 const choice=(v,values,label)=>{assert(values.includes(v),'Confira '+label+'.');return v;};
@@ -58,7 +59,7 @@ function logSave(s,u,key,record,action){
 }
 export function studyPlan(s,u,v){
   const {old,c,student,base}=context(s,u,v,'studyPlans');
-  assert(!c.stage||c.stage==='regular','A progressão parcial se destina ao ensino fundamental ou médio.');
+  assert(isGradedStage(c.stage),'A progressão parcial se destina ao ensino fundamental ou médio.');
   const status=choice(v.status,planStages,'a situação');
   assert(!old||old.status!=='Concluída','O plano já foi concluído.');
   assert(!old||planStages.indexOf(status)>=planStages.indexOf(old.status),'Preserve as etapas já registradas.');
@@ -80,15 +81,19 @@ export function studyPlan(s,u,v){
   assert(!finished||delivered&&finished>=delivered,'A conclusão deve ocorrer a partir da entrega.');
   const outcome=field(v.outcome,'Resultado e acompanhamento',2500,status==='Concluída');
   if(status==='Concluída')assert(finished,'Informe a data de conclusão.');
-  const history=[...(old?.history||[]),{at:now(),by:u.name,status}];
-  const result={...base,...sections,diagnosis,formal,periods,status,targetYear,councilId,teacher,series:field(v.series,'Série',100,complete),city:field(v.city,'Município',120,complete),planDate:day(v.planDate)||new Date().toISOString().slice(0,10),delivered,finished,outcome,history,
+  const curriculumObjective=field(v.curriculumObjective??old?.curriculumObjective,'Objetivo curricular local',800);
+  const suggestionSource=field(v.suggestionSource??old?.suggestionSource,'Origem da sugestão',1800);
+  const event={at:now(),by:u.name,status};
+  if(suggestionSource&&suggestionSource!==old?.suggestionSource)event.suggestionSource=suggestionSource;
+  const history=[...(old?.history||[]),event];
+  const result={...base,...sections,diagnosis,curriculumObjective,suggestionSource,formal,periods,status,targetYear,councilId,teacher,series:field(v.series??old?.series??classSeries(c),'Série',100,complete),city:field(v.city,'Município',120,complete),planDate:day(v.planDate)||new Date().toISOString().slice(0,10),delivered,finished,outcome,history,
     schoolName:old?.schoolName||s.schools.find(x=>x.id===c.schoolId).name,className:old?.className||c.name,studentName:old?.studentName||student.name,
     authorId:old?.authorId||u.id,periodNames:periods.map(p=>calendarFor(s,c.schoolId,base.year).periods[p-1].label)};
   return logSave(s,u,'studyPlans',result,'Plano individual de estudos salvo');
 }
 export function secondCall(s,u,v){
   const {old,c,base}=context(s,u,v,'secondCalls');
-  assert(!c.stage||c.stage==='regular','A segunda chamada é um instrumento de avaliação do ensino fundamental ou médio.');
+  assert(isGradedStage(c.stage),'A segunda chamada é um instrumento de avaliação do ensino fundamental ou médio.');
   const rule=policyFor(s,c.schoolId,base.year),term=Number(v.trimester);
   assert(validPeriod(s,c.schoolId,base.year,term),'Período letivo inválido.');
   const slot=numeric(v.slot,1,rule.items,'Número da avaliação',true),status=choice(v.status,callStages,'a situação');
@@ -124,7 +129,7 @@ export function finalFrequency(s,u,v){
 export function careRecord(s,u,v,materials=[]){
   assert(['admin','gestao','docente'].includes(u.role),'Registro reservado à equipe escolar.',403);
   const c=requireClass(s,u,v.classId),old=previous(s,'careRecords',v);
-  assert(['pre','creche'].includes(c.stage),'Selecione uma turma da educação infantil.');
+  assert(isInfantStage(c.stage),'Selecione uma turma da educação infantil.');
   assert(!old||old.classId===c.id,'Preserve a turma de origem.');
   assert(!old||isManager(u)||old.authorId===u.id,'Somente a autoria ou a gestão pode revisar.',403);
   assert(!old||old.status!=='Cancelado','Registro cancelado está preservado.');

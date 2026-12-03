@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {managementProfiles} from '../public/management-profiles.mjs';
 import {assert,text,now} from './domain.mjs';
 import {change,requireSchool,requireClass,isManager,putInto,recordAudit,validDate} from './institution.mjs';
-import {workAreas,areasFor,workStatus,mapColors,mapNodesError,mapMaxNodes} from '../public/work-areas.mjs';
+import {workAreas,areasFor,managementForNetwork,canReadOffice,officeKey,workStatus,mapColors,mapNodesError,mapMaxNodes} from '../public/work-areas.mjs';
 const str=(v,k,max,required=false)=>text(v??'',k,max,required);
 export function saveMindMap(s,u,v){
  assert(['admin','gestao','docente'].includes(u.role),'Mapas reservados à equipe escolar.',403);
@@ -21,10 +22,17 @@ export function saveMindMap(s,u,v){
  putInto(s,'mindMaps',m);recordAudit(s,u,'Mapa mental salvo',m.id);return m;
 }
 export function schoolWork(s,u,v,materials=[]){
- const sid=requireSchool(s,u,v.schoolId),allowed=areasFor(u);
+ const sid=requireSchool(s,u,v.schoolId),network=s.networks.find(n=>s.schools.some(c=>c.id===sid&&c.networkId===n.id));
+ const allowed=u.role==='gestao'?managementForNetwork(network,u.function)?.domains||[]:areasFor(u);
  assert(allowed.includes(v.area),'Esta área pertence a outra função da equipe.',403);
  const old=v.id?s.managementRecords.find(x=>x.id===v.id):null;assert(!v.id||old,'Registro indisponível.',404);
- if(old)assert(old.schoolId===sid&&old.area===v.area,'Preserve a escola e a área do registro.',403);
+ const activeOffice=officeKey(u),target={...u,managementDomains:allowed};
+ if(old)assert(old.schoolId===sid&&old.area===v.area&&canReadOffice(target,old),'Este registro pertence a outra área ou função.',403);
+ const office=old?(old.office||''):u.role==='admin'?(v.office||''):activeOffice;
+ if(office){
+  const pos=office==='secretaria'?'Secretaria':managementProfiles[office]?.label;
+  assert(pos&&managementForNetwork(network,pos)?.domains.includes(v.area),'Escolha uma área atribuída a esta função.');
+ }
  const area=workAreas[v.area];assert(area.types.includes(v.kind)&&workStatus.includes(v.status),'Tipo ou situação inválidos.');
  const date=validDate(v.date),due=v.due?validDate(v.due):'';
  const amount=v.amount==null||v.amount===''?null:Number(v.amount);
@@ -35,7 +43,7 @@ export function schoolWork(s,u,v,materials=[]){
  if(studentId)assert(classId&&s.students.some(p=>p.id===studentId&&p.schoolId===sid&&(p.classId===classId||p.history?.some(h=>h.classId===classId))),'Vínculo individual inválido.');
  if(lessonId)assert(s.lessons.some(l=>l.id===lessonId&&l.schoolId===sid&&l.classId===classId),'Aula fora da turma selecionada.');
  const outcome=str(v.outcome,'Devolutiva ou resultado',2500,v.status==='Concluído');
- const record={...change(old,v),schoolId:sid,area:v.area,kind:v.kind,status:v.status,date,due,title:str(v.title,'Assunto',180,true),responsible:str(v.responsible,'Responsável',180,true),reference:str(v.reference,'Referência',400),detail:str(v.detail,'Registro e providências',3500,true),outcome,
+ const record={...change(old,v),schoolId:sid,office,area:v.area,kind:v.kind,status:v.status,date,due,title:str(v.title,'Assunto',180,true),responsible:str(v.responsible,'Responsável',180,true),reference:str(v.reference,'Referência',400),detail:str(v.detail,'Registro e providências',3500,true),outcome,
   classId,studentId,lessonId,amount:amount===null?null:Math.round(amount*100)/100,materials,by:u.name,history:[...(old?.history||[]),{at:now(),by:u.name,status:v.status}]};
  putInto(s,'managementRecords',record);recordAudit(s,u,'Registro da equipe de gestão atualizado',record.id);return record;
 }

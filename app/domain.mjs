@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {mayEditResponse} from '../public/record-editing.mjs';
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.5.1';
+export const VERSION='0.6.0';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);
@@ -54,13 +55,49 @@ export function putLesson(state,input){
 export function putBoard(state,input){
  const b=state.boards.find(x=>x.lessonId===input.lessonId);assert(b,'Lousa não encontrada.',404);assert(input.revision===b.revision,'A lousa foi alterada em outra aba. Reabra-a antes de salvar.',409);b.slides=slidesFields(input.slides);b.revision++;return b;
 }
-export function submitResponse(state,input){
- const lesson=state.lessons.find(x=>x.id===input.lessonId&&x.published);assert(lesson,'A aula não está publicada.',404);
- const student=state.students.find(x=>x.id===input.studentId&&x.classId===lesson.classId);assert(student,'Estudante não pertence à turma desta aula.',403);
+export function submitResponse(state,input,actor){
+ const lesson=state.lessons.find(x=>x.id===input.lessonId&&x.published);
+ assert(lesson,'A aula não está publicada.',404);
+ const student=state.students.find(x=>x.id===input.studentId&&x.classId===lesson.classId);
+ assert(student,'Estudante não pertence à turma desta aula.',403);
  assert(input.lessonRevision===lesson.revision,'A aula mudou. Reabra a atividade para responder à versão atual.',409);
- const existing=state.responses.find(x=>x.lessonId===lesson.id&&x.studentId===student.id);
- assert(!existing,'Já existe uma resposta. Este piloto preserva a entrega original.',409);
- const r={id:id(),lessonId:lesson.id,studentId:student.id,text:str(input.text,'Resposta',6000,true),questionSnapshot:lesson.question,lessonTitleSnapshot:lesson.title,submittedAt:now(),feedback:'',reviewedAt:null,revision:1};state.responses.push(r);return r;
+ if(actor?.role==='estudante')assert(actor.studentId===student.id,'Responda apenas pela sua conta.',403);
+ const sameActivity=x=>x.lessonId===lesson.id&&x.studentId===student.id;
+ const simulated=Boolean(actor&&actor.role!=='estudante');
+ const existing=input.id?state.responses.find(x=>sameActivity(x)&&x.id===input.id):
+  state.responses.find(x=>sameActivity(x)&&(simulated?x.simulated===true&&x.submittedBy===actor.id:x.simulated!==true));
+ if(input.id){
+  assert(existing&&existing.id===input.id,'Entrega não encontrada.',404);
+  assert(mayEditResponse(existing,actor),'Somente a autoria pode editar esta entrega.',403);
+  assert(input.revision===existing.revision,'A entrega ou a devolutiva mudou. Confira a versão atual.',409);
+  const updated=str(input.text,'Resposta',6000,true);
+  if(updated===existing.text)return existing;
+  const history=existing.history||[];
+  assert(history.length<200,'O histórico desta entrega atingiu 200 revisões.');
+  existing.history=[...history,{revision:existing.revision,text:existing.text,at:existing.updatedAt||existing.submittedAt,feedback:existing.feedback,reviewedAt:existing.reviewedAt}];
+  existing.text=updated;existing.updatedAt=now();existing.revision++;
+  existing.feedback='';existing.reviewedAt=null;
+  return existing;
+ }
+ assert(!existing,'Já existe uma resposta para esta atividade. Use Editar resposta.',409);
+ const r={id:id(),lessonId:lesson.id,studentId:student.id,text:str(input.text,'Resposta',6000,true),questionSnapshot:lesson.question,lessonTitleSnapshot:lesson.title,submittedAt:now(),feedback:'',reviewedAt:null,revision:1};
+ if(actor){r.submittedBy=actor.id;r.simulated=actor.role!=='estudante';}
+ state.responses.push(r);return r;
+}
+function responseVersions(row,timestamp){
+ const result={};
+ if(row.submittedBy!==undefined){result.submittedBy=identifier(row.submittedBy);assert(typeof row.simulated==='boolean','Origem da resposta inválida.');result.simulated=row.simulated;}
+ if(row.updatedAt!==undefined)result.updatedAt=timestamp(row.updatedAt);
+ if(row.history!==undefined){
+  assert(Array.isArray(row.history)&&row.history.length<=200,'Histórico da resposta inválido.');
+  let previous=0;
+  result.history=row.history.map(h=>{
+   assert(h&&Number.isInteger(h.revision)&&h.revision>previous&&h.revision<row.revision,'Revisão histórica da entrega inválida.');
+   previous=h.revision;
+   return {revision:h.revision,text:str(h.text,'Resposta anterior',6000,true),at:timestamp(h.at),feedback:str(h.feedback,'Devolutiva anterior',4000),reviewedAt:h.reviewedAt?timestamp(h.reviewedAt):null};
+  });
+ }
+ return result;
 }
 export function putFeedback(state,input){const r=state.responses.find(x=>x.id===input.id);assert(r,'Resposta não encontrada.',404);assert(input.revision===r.revision,'A devolutiva mudou. Atualize a tela.',409);r.feedback=str(input.feedback,'Devolutiva',4000,true);r.reviewedAt=now();r.revision++;return r;}
 export function validateState(v,maxStudents=1000){
@@ -72,7 +109,7 @@ export function validateState(v,maxStudents=1000){
  const partial={classes,students,academicCalendars:v.academicCalendars},timestamp=(s)=>{assert(typeof s==='string'&&!Number.isNaN(Date.parse(s)),'Data do histórico inválida.');return s;};
  const lessons=v.lessons.map(l=>({...lessonFields(l,partial),id:identifier(l.id),revision:revision(l.revision),createdAt:timestamp(l.createdAt),updatedAt:timestamp(l.updatedAt)}));unique(lessons,'id');
  const boards=v.boards.map(b=>{assert(lessons.some(l=>l.id===b.lessonId),'Lousa sem aula.');return {lessonId:b.lessonId,revision:revision(b.revision),slides:slidesFields(b.slides)};});unique(boards,'lessonId');assert(boards.length===lessons.length,'Cada aula precisa de uma lousa.');
- const responses=v.responses.map(r=>{const l=lessons.find(x=>x.id===r.lessonId);assert(l&&students.some(s=>s.id===r.studentId&&(s.classId===l.classId||v.students.find(p=>p.id===s.id)?.history?.some(h=>h.classId===l.classId))),'Resposta com vínculo inválido.');return {id:identifier(r.id),lessonId:r.lessonId,studentId:r.studentId,text:str(r.text,'Resposta',6000,true),questionSnapshot:str(r.questionSnapshot,'Atividade original',4000,true),lessonTitleSnapshot:str(r.lessonTitleSnapshot,'Título original',140,true),submittedAt:timestamp(r.submittedAt),feedback:str(r.feedback,'Devolutiva',4000),reviewedAt:r.reviewedAt?timestamp(r.reviewedAt):null,revision:revision(r.revision)};});unique(responses,'id');assert(new Set(responses.map(r=>r.lessonId+'|'+r.studentId)).size===responses.length,'Há entregas repetidas.');
+ const responses=v.responses.map(r=>{const l=lessons.find(x=>x.id===r.lessonId);assert(l&&students.some(s=>s.id===r.studentId&&(s.classId===l.classId||v.students.find(p=>p.id===s.id)?.history?.some(h=>h.classId===l.classId))),'Resposta com vínculo inválido.');return {id:identifier(r.id),lessonId:r.lessonId,studentId:r.studentId,text:str(r.text,'Resposta',6000,true),questionSnapshot:str(r.questionSnapshot,'Atividade original',4000,true),lessonTitleSnapshot:str(r.lessonTitleSnapshot,'Título original',140,true),submittedAt:timestamp(r.submittedAt),feedback:str(r.feedback,'Devolutiva',4000),reviewedAt:r.reviewedAt?timestamp(r.reviewedAt):null,revision:revision(r.revision),...responseVersions(r,timestamp)};});unique(responses,'id');assert(new Set(responses.map(r=>JSON.stringify([r.lessonId,r.studentId,r.simulated===true?r.submittedBy:null]))).size===responses.length,'Há entregas repetidas.');
  return {schema:1,classes,students,lessons,boards,responses};
 }
 export const checksum=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
