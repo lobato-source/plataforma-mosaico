@@ -23,8 +23,37 @@ function importGroup(s,v,row) {
  assert(matches.length===1,matches.length?'Mais de uma turma tem esse nome. Confira o ano e a turma da lista.':'Turma não encontrada. Cadastre a turma com o mesmo nome do arquivo.');
  return matches[0];
 }
+function studentTargets(state, user, spec) {
+ if (spec.classTargets === undefined) return null;
+ assert(spec.kind === 'students' && Array.isArray(spec.classTargets) && spec.classTargets.length <= 1000, 'Confira os destinos das turmas.');
+ const targets = new Map(), resolved = new Map();
+ for (const target of spec.classTargets) {
+  const source = norm(target?.source);
+  assert(source && !targets.has(source), 'Há um destino de turma vazio ou repetido.');
+  targets.set(source, target);
+ }
+ return row => {
+  const source = norm(row.className);
+  if (resolved.has(source)) return resolved.get(source);
+  const target = targets.get(source);
+  assert(target, 'Escolha a turma de destino para esta lista.');
+  let group;
+  if (target.id) {
+   group = state.classes.find(c => c.schoolId === spec.schoolId && c.id === target.id && c.active !== false);
+   assert(group, 'A turma escolhida não está disponível nesta escola.');
+  } else {
+   const name = String(target.name || '').trim(), year = Number(target.year);
+   assert(name && Number.isInteger(year) && year >= 2000 && year <= 2100, 'Informe nome e ano letivo da nova turma.');
+   group = state.classes.find(c => c.schoolId === spec.schoolId && norm(c.name) === norm(name) && c.year === year);
+   assert(!group || group.active !== false, 'Existe uma turma arquivada com esse nome e ano. Escolha outra turma de destino.');
+   if (!group) group = roster(state, user, {kind:'class', schoolId:spec.schoolId, name, year, subject:'A definir', stage:'regular'});
+  }
+  resolved.set(source, group);
+  return group;
+ };
+}
 const studentNameKey = name => norm(name).replace(/\s+/g,' ');
-function importStudent(s,u,row,group,seen,nameCounts) {
+function importStudent(s,u,row,group,seen,nameCounts,explicitTargets) {
  const name=String(row.name||'').trim(), registration=String(row.registration||'').trim();
  assert(name,'Informe o nome do estudante.');
  const schoolPeople=s.students.filter(p=>p.schoolId===group.schoolId);
@@ -42,6 +71,15 @@ function importStudent(s,u,row,group,seen,nameCounts) {
  if(registration && !current){
   assert(!sameName.some(p=>!p.registration),'Existe cadastro com este nome sem matrícula. Confira a identidade e complete o cadastro antes de importar.');
  }
+ if(current && explicitTargets){
+  assert(studentNameKey(current.name)===keyName,'A matrícula já pertence a outro nome. Confira a matrícula ou use Editar estudante no cadastro existente.');
+  assert(current.classId===group.id && current.status==='ativo','Esta matrícula já tem outra turma ou situação. Confira e use Editar estudante para registrar a transferência ou reativação.');
+ }
+ if(current && current.classId===group.id && current.status==='ativo' && current.name===name
+    && (!row.guardianName || row.guardianName===current.guardianName)
+    && (!row.guardianContact || row.guardianContact===current.guardianContact)){
+  return {status:'ignorado', name, message:'Já cadastrado nesta turma, com os mesmos dados.'};
+ }
  roster(s,u,{...current,kind:'student',id:current?.id,revision:current?.revision,schoolId:group.schoolId,
   classId:group.id,name,registration,status:'ativo',guardianName:row.guardianName||current?.guardianName||'',
   guardianContact:row.guardianContact||current?.guardianContact||''});
@@ -50,7 +88,8 @@ function importStudent(s,u,row,group,seen,nameCounts) {
 export function importRows(state,u,v,commit=false){
  requireSchool(state,u,v.schoolId,true);assert(['students','professionals','grades'].includes(v.kind),'Tipo de importação inválido.');
  assert(Array.isArray(v.rows)&&v.rows.length>=1&&v.rows.length<=1000,'Importe de 1 a 1.000 linhas por arquivo.');
- const fingerprint=checksum({classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars,educationPolicies:state.educationPolicies});
+ const base=checksum({classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars,educationPolicies:state.educationPolicies});
+ const fingerprint=v.classTargets===undefined?base:checksum({base,schoolId:v.schoolId,kind:v.kind,classTargets:v.classTargets,rows:v.rows});
  if(commit)assert(v.fingerprint===fingerprint,'A base mudou após a conferência. Confira novamente o arquivo.',409);
  const nameCounts=new Map();
  if(v.kind==='students')for(const row of v.rows){
@@ -59,11 +98,13 @@ export function importRows(state,u,v,commit=false){
   nameCounts.set(key,(nameCounts.get(key)||0)+1);
  }
  const s=structuredClone(state),results=[],seen=new Set();let skipped=0;
+ const resolveStudentGroup=studentTargets(s,u,v), groups=new Map();
  v.rows.forEach((r,i)=>{try{
   const inactive=/cancel|transferid/i.test(r.status||'');if(inactive){skipped++;results.push({line:i+2,status:'ignorado',name:r.name||r.registration,message:'Situação cancelada ou transferida.'});return;}
-  const group=importGroup(s,v,r);
+  const group=resolveStudentGroup?resolveStudentGroup(r):importGroup(s,v,r);
   if(v.kind==='students'){
-   const result=importStudent(s,u,r,group,seen,nameCounts);
+   const result=importStudent(s,u,r,group,seen,nameCounts,Boolean(resolveStudentGroup));
+   if(resolveStudentGroup)groups.set(group.id,{id:group.id,name:group.name,year:group.year});
    if(result.status==='ignorado')skipped++;
    results.push({line:i+2,...result});
   }else if(v.kind==='professionals'){
@@ -80,5 +121,5 @@ export function importRows(state,u,v,commit=false){
  }catch(e){results.push({line:i+2,status:'erro',name:r.name||r.registration||'',message:e.message});}});
  const errors=results.filter(x=>x.status==='erro').length;
  if(commit){assert(!errors,'Há erros na importação. Corrija o arquivo e confira novamente.');Object.assign(state,s);}
- return {fingerprint,results,errors,skipped,ready:results.length-errors-skipped,committed:commit};
+ return {fingerprint,results,errors,skipped,groups:commit?[...groups.values()]:[],ready:results.length-errors-skipped,committed:commit};
 }

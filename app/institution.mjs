@@ -111,7 +111,7 @@ export function validateSnapshot(input){
  const backupBase=structuredClone(s);backupBase.schema=1;
  // Entregas históricas sobrevivem a uma transferência de turma.
  for(const r of backupBase.responses){const p=backupBase.students.find(x=>x.id===r.studentId),l=backupBase.lessons.find(x=>x.id===r.lessonId);assert(p&&l&&(p.classId===l.classId||p.history?.some(h=>h.classId===l.classId)),'Vínculo histórico de resposta inválido.');}
- validateState(backupBase,50000);
+ validateState(backupBase,50000,50000);
  for(const c of s.schools)assert(s.networks.some(n=>n.id===c.networkId),'Escola sem rede.');
  for(const c of s.classes){assert(s.schools.some(n=>n.id===c.schoolId),'Turma sem escola.');assert(validStageLevel(c.stage,c.gradeLevel),'Turma com etapa e ano de escolaridade incompatíveis.');}
  for(const p of s.students)assert(s.classes.some(c=>c.id===p.classId&&c.schoolId===p.schoolId),'Estudante com escola divergente.');
@@ -154,4 +154,4 @@ export function validateSnapshot(input){
  assert(s.settings&&typeof s.settings==='object','Configuração ausente.');return s;
 }
 export function makeBackup(state,profile){const payload={state,profile};return {format:'mosaico-piloto-local',schema:4,version:VERSION,exportedAt:now(),checksum:checksum(payload),payload};}
-export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&[1,2,3,4].includes(v.schema),'Selecione um backup do Mosaico. Não restaure um backup Portinari aqui.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const profile={name:text(v.payload.profile?.name,'Nome',120,true),school:text(v.payload.profile?.school,'Instituição',180,true)};const state=v.payload.state.schema===1?migrate(validateState(v.payload.state),profile):validateSnapshot(v.payload.state);return {state,profile};}
+export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&[1,2,3,4].includes(v.schema),'Selecione um backup do Mosaico. Use uma cópia exportada pela própria plataforma.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const profile={name:text(v.payload.profile?.name,'Nome',120,true),school:text(v.payload.profile?.school,'Instituição',180,true)};const state=v.payload.state.schema===1?migrate(validateState(v.payload.state),profile):validateSnapshot(v.payload.state);return {state,profile};}

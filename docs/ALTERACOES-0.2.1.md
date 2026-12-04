@@ -18,4 +18,4 @@ Nenhuma alteração no esquema do banco (continua schema 2). O atualizador aceit
 
 Os cinco testes existentes passaram: domínio; HTTP/recuperação/persistência; instalador preservando base da 0.2.0; migração da 0.1.0; fluxo institucional com permissões, importação, frequência, notas, conselhos, assinatura e exportações. Conferência visual em base fictícia: logo, rodapé com café/ajuda, rolagem do menu sem deslocar a página, indicação obrigatória/condicional nas chamadas, aulas e perfis. O Windows não foi executado nesta sessão; a lógica do atualizador foi testada em desenvolvimento.
 
-Os limites funcionais da 0.2.0 permanecem descritos em ESCOPO-0.2.0.md. Esta atualização não implanta um servidor público nem migra automaticamente o Portinari.
+Os limites funcionais da 0.2.0 permanecem descritos em ESCOPO-0.2.0.md. Esta atualização não implanta um servidor público nem migra automaticamente o sistema escolar anterior.

@@ -92,7 +92,25 @@ select{appearance:none;padding-right:40px;background-image:linear-gradient(45deg
 .threshold-low,.pill.threshold-low{color:#951e26;background:#ffeaec;border-radius:.3rem;font-weight:700;padding:.2rem .4rem}
 .care-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid #c7d8d8}
 .map-sheet{overflow:hidden}#map-canvas{overflow:auto;max-height:65vh}#map-canvas svg{display:block;max-width:none}#map-canvas [data-node]{cursor:pointer}#map-canvas [data-node]:focus rect{stroke-width:5px}
-@media print{.context-side{display:none!important}.work-with-context{display:block}body:has(#map-canvas) .workspace main>*:not(.map-sheet),body:has(#map-canvas) .sidebar,body:has(#map-canvas) .topbar{display:none!important}.map-sheet,#map-canvas{margin:0;padding:0;border:0;overflow:visible;max-height:none}#map-canvas svg{width:100%;height:auto;max-height:94vh}}
+#map-print-context { display: none; }
+@media print {
+ body:has(#map-canvas) .workspace main > :not(.map-sheet),
+ body:has(#map-canvas) .sidebar, body:has(#map-canvas) .topbar { display: none !important; }
+ .workspace main:has(.map-sheet) { display: block; padding: 0; margin: 0; max-width: none; }
+ .map-sheet {
+  display: flex; flex-direction: column; width: 100%; height: 90vh;
+  margin: 0; padding: 0; border: 0; overflow: visible; break-inside: avoid;
+ }
+ #map-print-context {
+  display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 2pt 12pt;
+  flex: none; padding-bottom: 6pt; margin: 0 0 6pt; border-bottom: 1px solid #9eb8bd;
+  color: #173c50; font: 10pt/1.35 Arial,sans-serif;
+ }
+ #map-print-context dt { font-weight: bold; }
+ #map-print-context dd { margin: 0; overflow-wrap: anywhere; }
+ #map-canvas { flex: 1; min-height: 0; margin: 0; padding: 0; max-height: none; overflow: visible; }
+ #map-canvas svg { width: 100%; height: 100%; max-height: none; }
+}
 
 #map-presentation[open]{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.75rem;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;box-sizing:border-box;margin:0;border:0;padding:clamp(1rem,3vw,2.5rem);background:#fff;color:#173c50}
 #map-presentation header{gap:1rem;flex-wrap:wrap}
@@ -276,3 +294,10 @@ select{appearance:none;padding-right:40px;background-image:linear-gradient(45deg
   .work-with-context:has(> .context-side.expanded:not([hidden])) { display: block; padding-inline-end: 0; }
   .context-side { display: none !important; }
 }
+
+.student-import-controls{border:0;padding:0;min-width:0;margin:0}
+.student-import-controls[hidden],.import-target [hidden]{display:none}
+.import-target{margin:.2rem 0 .8rem;border:1px solid var(--line,#cadad8);border-radius:.65rem;padding:.8rem 1rem}
+.import-target legend{font-weight:650}
+#student-import dialog{border:1px solid #bdd5d2;border-radius:.8rem;padding:1.3rem;max-width:min(92vw,36rem);max-height:90vh}
+#student-import dialog::backdrop{background:#14343166}

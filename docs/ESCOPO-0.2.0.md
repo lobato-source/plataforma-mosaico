@@ -1,7 +1,7 @@
 # Mosaico 0.2.0 — o que esta versão entrega
 
 Data: 28/11/2026. Mantenedora: AlcateIA. Idealização e coordenação: Rodolfo Lobato.
-Atualização do Mosaico 0.1.0 instalado. Não é atualização do Portinari.
+Atualização do Mosaico 0.1.0 instalado. Não é atualização do sistema escolar anterior.
 
 | Pedido | Entrega verificável | Limite desta versão |
 |---|---|---|
@@ -13,12 +13,12 @@ Atualização do Mosaico 0.1.0 instalado. Não é atualização do Portinari.
 | Me Paga Um Café | Campo para URL pessoal no site escolhido, botão opcional para adultos, sem bloqueio de funcionalidades | URL pessoal ainda não fornecida; não há destinatário de contribuição inventado |
 | Ensino | Aulas, objetivos, conteúdos, materiais, lousa, uma atividade discursiva, resposta e devolutiva | Sem H5P, videoconferência ou laboratório virtual avançado |
 | Rotinas do professor | Chamada em dois tempos; intercorrências; avaliações 1–3 e NOAs; alertas de nota abaixo de 5; acompanhamentos; solicitações de conversa; relatórios e assinatura por lote; busca | Grade trimestral e escala 0–10 como configuração do piloto; calendários semestrais/bimestrais e outras escalas ainda precisam de modelagem |
-| Gestão escolar | Cadastros, responsáveis e contatos; transferências preservando histórico; profissionais/vínculos; disciplinas arquiváveis; mural; conselhos; recursos e reservas com conflito; atendimento das solicitações | Não equivale a todos os módulos maduros do Portinari: prontuários/laudos, anexos confidenciais, referencial disciplinar parametrizado e assinatura manuscrita ainda não foram migrados |
+| Gestão escolar | Cadastros, responsáveis e contatos; transferências preservando histórico; profissionais/vínculos; disciplinas arquiváveis; mural; conselhos; recursos e reservas com conflito; atendimento das solicitações | Não equivale a todos os módulos maduros do sistema escolar anterior: prontuários/laudos, anexos confidenciais, referencial disciplinar parametrizado e assinatura manuscrita ainda não foram migrados |
 | Secretaria de Educação | Cadastro de escolas e indicadores agregados da rede; perfil próprio sem acesso automático a ocorrências individuais | Sem Educacenso, transporte, alimentação, folha, vagas reguladas ou integração oficial SEEDUC |
 | Mascote | Lobo original gerado para o projeto, incluído em assets e na ajuda | Nome a escolher: Lumi, Elo ou Mosi |
 
-## Reaproveitamento do Portinari
-Foram reaproveitadas regras e componentes de leitura de arquivos, geração de PDF e rotinas escolares, adaptados para um cadastro unificado do Mosaico. A base real do Portinari não é aberta, alterada ou copiada pelo instalador. O Mosaico não importa seu backup integral automaticamente. Uma migração precisa conferir identificadores, totais, datas, anexos e documentos assinados antes de substituir qualquer rotina em uso.
+## Reaproveitamento do sistema escolar anterior
+Foram reaproveitadas regras e componentes de leitura de arquivos, geração de PDF e rotinas escolares, adaptados para um cadastro unificado do Mosaico. A base real do sistema escolar anterior não é aberta, alterada ou copiada pelo instalador. O Mosaico não importa seu backup integral automaticamente. Uma migração precisa conferir identificadores, totais, datas, anexos e documentos assinados antes de substituir qualquer rotina em uso.
 
 ## Assinatura e comunicação
 A assinatura desta versão é uma identificação eletrônica da conta, nome, função e data/hora. Ela não é uma imagem manuscrita nem uma assinatura com certificado ICP-Brasil. O PDF inclui cada assinatura já registrada, independentemente de outras assinaturas pendentes. A ata finalizada e o conteúdo de relatório emitido são preservados. Há registro de ações no aplicativo (últimas 5.000 ações); acesso administrativo direto ao arquivo SQLite não oferece inviolabilidade pericial.
@@ -35,7 +35,7 @@ O módulo prepara instruções e abre o ChatGPT para envio manual. Nenhum cadast
 
 ## Próximas entregas delimitadas
 1. Teste do pacote 0.2.0 no notebook, com correção de falhas observadas.
-2. Migração assistida do Portinari por cópia e conferência, incluindo assinaturas e documentos históricos; não reconstruir registros reais.
+2. Migração assistida do sistema escolar anterior por cópia e conferência, incluindo assinaturas e documentos históricos; não reconstruir registros reais.
 3. Regras configuráveis por rede (períodos, critérios avaliativos, justificativas, referências institucionais).
 4. Operação simultânea na rede local e depois web; modelo relacional, segregação e restauração verificada.
 5. Integrações de aprendizagem, atividades infantis e laboratórios virtuais.

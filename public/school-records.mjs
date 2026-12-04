@@ -72,12 +72,79 @@ export function trackingView(h,editId,request){
  editor.querySelector('[type=submit]').disabled=!classStudents(formClass).length;
 }
 
-export async function loadCalendar(ctx,values,editor,apply) {
- const before=editor?JSON.stringify([...new FormData(editor)]):'';
- const dirty=ctx.get().dirty;
- if(dirty&&!confirm('Carregar o calendário e descartar as alterações ainda não salvas?'))return;
- await ctx.reload();
- if(!editor?.isConnected)return;
- if(JSON.stringify([...new FormData(editor)])!==before&&!confirm('O calendário foi editado durante a consulta. Deseja carregar a versão salva?'))return;
- ctx.setDirty(false);apply(values);
+export async function loadCalendar(ctx,values,editor,apply,filter) {
+ const snapshot=()=>editor?JSON.stringify([...new FormData(editor)]):'';
+ const route=filter?location.hash:null;
+ function stillCurrent(){
+  if(editor&&!editor.isConnected)return false;
+  if(!filter)return true;
+  return filter.isConnected&&location.hash===route&&filter.elements.schoolId.value===values.schoolId&&filter.elements.year.value===String(values.year);
+ }
+ const before=snapshot();
+ if(editor&&ctx.get().dirty&&!confirm('Carregar o calendário e descartar as alterações ainda não salvas?'))return 'cancelled';
+ await ctx.reload(stillCurrent);
+ if(!stillCurrent())return 'stale';
+ if(editor&&snapshot()!==before&&!confirm('O calendário foi editado durante a consulta. Deseja carregar a versão salva?'))return 'cancelled';
+ apply(values);
+ ctx.setDirty(false);
+ return 'loaded';
+}
+
+export function wireCalendarFilter(ctx,filter,host,status,openCalendar,initialCalendar) {
+ const button=filter.querySelector('button[type=submit]');
+ const {schoolId,year}=filter.elements;
+ let loading=false,description='';
+ const editor=()=>host.querySelector('form');
+ const selectionMatches=(fields)=>fields.schoolId.value===schoolId.value&&fields.year.value===year.value;
+ function updateSaveButton() {
+  const current=editor();
+  if(current)current.querySelector('button[type=submit]').disabled=loading||!selectionMatches(current.elements);
+ }
+ function describe(calendar) {
+  const school=schoolId.selectedOptions[0].textContent;
+  const periods=calendar.periods.length===1?'1 período':calendar.periods.length+' períodos';
+  description=calendar.id
+   ?'Calendário salvo carregado para '+school+' · '+year.value+' ('+periods+').'
+   :'Calendário novo para '+school+' · '+year.value+' ('+periods+'). Confira os períodos e salve para cadastrá-lo.';
+  status.textContent=description;
+ }
+ function selectionChanged() {
+  updateSaveButton();
+  const current=editor();
+  status.textContent=current&&selectionMatches(current.elements)?description:'Use Carregar calendário para abrir a escola e o ano selecionados.';
+ }
+ filter.oninput=filter.onchange=selectionChanged;
+ filter.addEventListener('invalid',()=>{status.textContent='Selecione uma escola e informe um ano inteiro entre 2000 e 2100.';},true);
+ filter.onsubmit=async event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  if(loading)return;
+  year.value=String(Number(year.value));
+  const values={schoolId:schoolId.value,year:year.value};
+  loading=true;
+  button.disabled=true;
+  updateSaveButton();
+  status.textContent='Consultando o calendário de '+schoolId.selectedOptions[0].textContent+' · '+year.value+'…';
+  try {
+   const current=editor();
+   const result=await loadCalendar(ctx,values,current,selected=>{
+    describe(openCalendar(selected));
+    host.querySelector('h2')?.focus();
+   },filter);
+   if(result==='cancelled'&&current){
+    schoolId.value=current.elements.schoolId.value;
+    year.value=current.elements.year.value;
+    status.textContent='Carregamento cancelado. Suas alterações continuam no calendário aberto.';
+   }
+  }catch(error){
+   if(filter.isConnected&&schoolId.value===values.schoolId&&year.value===values.year){
+    status.textContent='Falha ao carregar o calendário. '+error.message+' Você pode tentar novamente.';
+   }
+  }finally{
+   loading=false;
+   button.disabled=false;
+   updateSaveButton();
+  }
+ };
+ if(initialCalendar)describe(initialCalendar);
 }

@@ -1,6 +1,6 @@
 {
   "name": "mosaico-local",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Plataforma educacional Mosaico — piloto local com redes e escolas",
   "type": "module",
   "private": true,

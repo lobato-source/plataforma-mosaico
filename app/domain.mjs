@@ -2,7 +2,7 @@
 import {mayEditResponse} from '../public/record-editing.mjs';
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.6.0';
+export const VERSION='0.6.1';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);
@@ -100,9 +100,9 @@ function responseVersions(row,timestamp){
  return result;
 }
 export function putFeedback(state,input){const r=state.responses.find(x=>x.id===input.id);assert(r,'Resposta não encontrada.',404);assert(input.revision===r.revision,'A devolutiva mudou. Atualize a tela.',409);r.feedback=str(input.feedback,'Devolutiva',4000,true);r.reviewedAt=now();r.revision++;return r;}
-export function validateState(v,maxStudents=1000){
+export function validateState(v,maxStudents=1000,maxClasses=50){
  assert(v&&v.schema===1,'Backup de versão incompatível.');
- for(const [k,max] of Object.entries({classes:50,students:maxStudents,lessons:500,boards:500,responses:50000}))assert(Array.isArray(v[k])&&v[k].length<=max,`Backup inválido: ${k}.`);
+ for(const [k,max] of Object.entries({classes:maxClasses,students:maxStudents,lessons:500,boards:500,responses:50000}))assert(Array.isArray(v[k])&&v[k].length<=max,`Backup inválido: ${k}.`);
  const unique=(items,key)=>{const ids=items.map(x=>x[key]);assert(new Set(ids).size===ids.length,'Há identificadores repetidos no backup.');};
  const classes=v.classes.map(c=>({id:identifier(c.id),schoolId:c.schoolId,name:str(c.name,'Turma',120,true),subject:str(c.subject,'Disciplina',100,true)}));unique(classes,'id');
  const students=v.students.map(s=>{assert(classes.some(c=>c.id===s.classId),'Vínculo de estudante inválido.');return {id:identifier(s.id),classId:s.classId,name:str(s.name,'Nome',180,true)};});unique(students,'id');
@@ -114,4 +114,4 @@ export function validateState(v,maxStudents=1000){
 }
 export const checksum=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function makeBackup(state,profile){const payload={state,profile};return {format:'mosaico-piloto-local',schema:1,version:VERSION,exportedAt:now(),checksum:checksum(payload),payload};}
-export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&v.schema===1,'Selecione um backup do Mosaico piloto. Backups do Portinari ainda não são importados.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const state=validateState(v.payload.state);const profile={name:str(v.payload.profile?.name,'Professor',120,true),school:str(v.payload.profile?.school,'Instituição',180,true)};return {state,profile};}
+export function readBackup(v){assert(v?.format==='mosaico-piloto-local'&&v.schema===1,'Selecione um backup do Mosaico piloto. Backups do sistema escolar anterior ainda não são importados.');assert(v.checksum===checksum(v.payload),'A cópia está incompleta ou foi alterada.');const state=validateState(v.payload.state);const profile={name:str(v.payload.profile?.name,'Professor',120,true),school:str(v.payload.profile?.school,'Instituição',180,true)};return {state,profile};}

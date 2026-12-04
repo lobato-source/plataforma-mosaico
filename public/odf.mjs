@@ -40,7 +40,7 @@ export async function readOds(file) {
   const tables=[...sheet.children].filter(el=>el.localName==='table'&&el.namespaceURI===tableNs);
   if(!tables.length||tables.length>40)throw Error('Selecione uma planilha com uma a 40 abas.');
   return tables.map(table=>{
-    const rows=[];
+    const rows=[],sourceLines=[];let line=1;
     for(const row of table.getElementsByTagNameNS(tableNs,'table-row')){
       const cells=[];let col=0;
       for(const cell of row.children){
@@ -54,11 +54,12 @@ export async function readOds(file) {
         }
         col+=repeats;
       }
-      if(!cells.length)continue;
       const repeats=Number(row.getAttributeNS(tableNs,'number-rows-repeated'))||1;
-      if(!Number.isSafeInteger(repeats)||repeats<1||rows.length+repeats>1001)throw Error('Use até 1.000 linhas de dados por aba.');
-      for(let n=0;n<repeats;n++)rows.push(cells);
+      if(!Number.isSafeInteger(repeats)||repeats<1)throw Error('Repetição de linha inválida na planilha.');
+      if(!cells.length){line+=repeats;continue;}
+      if(rows.length+repeats>1001)throw Error('Use até 1.000 linhas de dados por aba.');
+      for(let n=0;n<repeats;n++){rows.push(cells);sourceLines.push(line++);}
     }
-    return {name:table.getAttributeNS(tableNs,'name'),rows};
+    return {name:table.getAttributeNS(tableNs,'name'),rows,sourceLines};
   });
 }

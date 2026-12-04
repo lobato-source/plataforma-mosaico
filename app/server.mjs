@@ -22,6 +22,7 @@ import {configurePolicy,studyPlan,secondCall,finalFrequency,careRecord} from './
 import {saveMindMap,schoolWork} from './workspace.mjs';
 import * as school from './school.mjs';
 import {importRows} from './imports.mjs';
+import {mergeRosterPackage,packageTargets} from './roster-package.mjs';
 import {exportData,exportFile,zipReports} from './exports.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -173,6 +174,9 @@ export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(pr
       if(limits[p])requireDomain(s,user,input.schoolId,...limits[p]);
       return operations[p](s,user,input);
      })});
+     if(p==='/api/roster-package/targets')return json(packageTargets(store.get('state'),user,input));
+     if(p==='/api/roster-package/preview')return json(mergeRosterPackage(store.get('state'),user,input));
+     if(p==='/api/roster-package/commit')return json(store.update(s=>mergeRosterPackage(s,user,input,true)));
      if(p==='/api/import/preview'||p==='/api/import/commit'){
       const commit=p==='/api/import/commit';
       const run=s=>{

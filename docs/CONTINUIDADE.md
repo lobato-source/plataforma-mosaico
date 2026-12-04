@@ -8,4 +8,8 @@
 
 ## Registro mais recente
 
+[Continuidade do Mosaico 0.6.1 · 4 de dezembro de 2026](Continuidade_Mosaico_0.6.1.md) · [Notas da atualização](ALTERACOES-0.6.1.md) · [Guia de publicação](GUIA-PUBLICACAO.md)
+
+## Histórico
+
 [Continuidade do Mosaico 0.6.0 · 3 de dezembro de 2026](Continuidade_Mosaico_0.6.0.md) reúne os arquivos, as somas de integridade, as funções da plataforma, os vídeos e as verificações da atualização. Consulte também as [notas da 0.6.0](ALTERACOES-0.6.0.md) e o [histórico da 0.5.1](Continuidade_Mosaico_0.5.1.md).
