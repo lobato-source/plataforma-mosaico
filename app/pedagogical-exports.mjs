@@ -4,6 +4,7 @@ import {validDate} from './institution.mjs';
 import {planBlocks,careFields} from '../public/education-rules.mjs';
 import PDFLib from './vendor/pdf-lib.cjs';
 import {embeddedFont} from './embedded-fonts.mjs';
+import {documentFooters,signatureImage,signatureText} from './report-layout.mjs';
 
 const formatDate=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'';
 export function planDocument(s,request){
@@ -34,7 +35,7 @@ export async function planPdf(d){
   page=doc.addPage([width,height]);pages.push(page);y=height-51;
   if(pages.length>1){page.drawText('PIE · '+p.targetYear+' · continuação',{x:margin,y,size:10,font:bold});y-=25;}
  }
- function enough(n){if(y-n<62)newPage();}
+ function enough(n){if(y-n<83)newPage();}
  function paragraph(str,font=regular,size=11){
   for(const line of String(str||'—').split('\n')){
    let text='';
@@ -50,7 +51,14 @@ export async function planPdf(d){
  if(p.delivered||p.formal||p.finished||p.outcome){enough(48);paragraph('Acompanhamento',bold,11);paragraph([p.delivered&&'Entrega: '+formatDate(p.delivered),p.formal&&'Formalização: '+formatDate(p.formal),p.finished&&'Conclusão: '+formatDate(p.finished)].filter(Boolean).join('   '));if(p.outcome)paragraph(p.outcome);y-=10;}
  enough(100);paragraph(placeDate);y-=36;
  signs.forEach((sign,i)=>{const x=margin+i*174;page.drawLine({start:{x,y},end:{x:x+154,y},thickness:.55});page.drawText(sign,{x:x+(154-regular.widthOfTextAtSize(sign,8))/2,y:y-15,size:8,font:regular});});
- pages.forEach((pg,i)=>{pg.drawText('Mosaico · '+p.status,{x:margin,y:30,size:8,font:regular});pg.drawText((i+1)+'/'+pages.length,{x:515,y:30,size:8,font:regular});});
+ y-=35;
+ paragraph('Situação do plano: '+p.status,regular,9);
+ for(const signature of d.signatures||[]){
+  const image=signatureImage(signature);
+  if(image){const mark=await doc.embedPng(image.bytes),dims=mark.scaleToFit(125,38);enough(dims.height+36);page.drawImage(mark,{x:margin,y:y-dims.height,...dims});y-=dims.height+12;}
+  paragraph(signatureText(signature),regular,9);
+ }
+ await documentFooters(doc,pages,regular);
  return Buffer.from(await doc.save());
 }
 export function careDocument(s,v){
@@ -58,7 +66,7 @@ export function careDocument(s,v){
  const from=validDate(v.from),to=validDate(v.to);assert(from<=to,'Confira as datas do relatório.');
  const titles={all:'Registros da turma',individual:'Histórico individual',pending:'Pendências',health:'Acidentes, lesões e saúde',contacts:'Comunicações',timeline:'Cronologia de acompanhamento',categories:'Resumo por categoria'};
  assert(Object.hasOwn(titles,v.mode),'Tipo de relatório inválido.');
- const names=new Map(s.students.map(p=>[p.id,p.name]));
+ const names=new Map(s.students.map(p=>[p.id,p.socialName||p.name]));
  const identity=id=>v.coded===false&&names.has(id)?names.get(id):'Criança '+id;
  const individual=v.mode==='individual';
  if(individual)assert(s.students.some(k=>k.id===v.studentId&&(k.classId===group.id||k.history?.some(p=>p.classId===group.id)))||s.careRecords.some(r=>r.classId===group.id&&r.children.some(p=>p.studentId===v.studentId)),'Escolha uma criança da turma.');

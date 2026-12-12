@@ -88,7 +88,7 @@ function importStudent(s,u,row,group,seen,nameCounts,explicitTargets) {
 export function importRows(state,u,v,commit=false){
  requireSchool(state,u,v.schoolId,true);assert(['students','professionals','grades'].includes(v.kind),'Tipo de importação inválido.');
  assert(Array.isArray(v.rows)&&v.rows.length>=1&&v.rows.length<=1000,'Importe de 1 a 1.000 linhas por arquivo.');
- const base=checksum({classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars,educationPolicies:state.educationPolicies});
+ const base=checksum({assessmentPlans:state.assessmentPlans,classes:state.classes,students:state.students,professionals:state.professionals,grades:state.grades,academicCalendars:state.academicCalendars,educationPolicies:state.educationPolicies});
  const fingerprint=v.classTargets===undefined?base:checksum({base,schoolId:v.schoolId,kind:v.kind,classTargets:v.classTargets,rows:v.rows});
  if(commit)assert(v.fingerprint===fingerprint,'A base mudou após a conferência. Confira novamente o arquivo.',409);
  const nameCounts=new Map();

@@ -68,7 +68,7 @@ export function workViews(h){
    form('work-record','<h2>'+(old?'Editar registro':'Novo registro')+'</h2>'+changeForm,'Salvar registro de gestão'),'management');
   const fm=q('[data-form=work-record]'),csel=fm.elements.classId;
   function scopes(cid,person='',lesson=''){
-   fm.elements.studentId.innerHTML=opts([op('','Sem vínculo individual'),...s.students.filter(p=>p.classId===cid||p.id===person)],person);
+   fm.elements.studentId.innerHTML=opts([op('','Sem vínculo individual'),...s.students.filter(p=>p.status!=='cancelado'&&(p.classId===cid||p.id===person))],person);
    fm.elements.lessonId.innerHTML=opts([op('','Sem aula vinculada'),...s.lessons.filter(l=>l.classId===cid).map(x=>op(x.id,x.title))],lesson);
   }
   scopes(csel.value,old?.studentId,old?.lessonId);csel.onchange=()=>scopes(csel.value);

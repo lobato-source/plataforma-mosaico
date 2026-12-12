@@ -1,0 +1,19 @@
+/* Mosaico · avaliações por turma */
+#class-assessments,#class-assessments form,#class-assessments .table-wrap{min-width:0;max-width:100%}
+#class-assessment-plan summary{cursor:pointer;color:#0a5c63;font-weight:700;padding:.5rem 0}
+#class-assessment-plan .grid.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));align-items:start;margin-block:1rem}
+#class-assessment-plan fieldset{background:#f6faf9;border:1px solid #c4dbd7;padding:1rem;border-radius:14px;min-width:0}
+#class-assessment-plan legend{font-size:1rem;color:#0b5d59;font-weight:750;padding-inline:.4rem}
+#class-gradebook .table-wrap{max-height:70vh;overflow:auto}
+#class-gradebook tr[hidden]{display:none}
+#class-gradebook thead th{position:sticky;top:0;z-index:1;background:#e9f4f1}
+#class-gradebook th[scope=row]{min-width:9.5rem;max-width:16rem;white-space:normal;overflow-wrap:anywhere}
+#class-gradebook input[type=number]{min-width:5rem;font-variant-numeric:tabular-nums}
+#class-gradebook tr[id]>td{background:#f2f8f7;padding:1rem;white-space:normal}
+#class-gradebook tr[id] fieldset{min-width:0}
+#class-gradebook tbody:focus-within tr:first-child>*{background:#ecf7f3}
+#class-gradebook [data-toggle-details]{white-space:nowrap}
+#class-gradebook [data-result]{white-space:nowrap}
+#class-gradebook .threshold-low{color:#a91f2b}
+@media (max-width:600px){#class-gradebook .table-wrap{max-height:none}#class-gradebook tr[id] .stack{max-width:75vw}}
+

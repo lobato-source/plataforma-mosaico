@@ -87,7 +87,7 @@ export function educationViews(h){
    if(location.hash!=='#'+route)location.hash='#'+route;else redraw();
   };
  }
- const people=(c,oldId)=>sorted(s.students.filter(x=>x.classId===c.id&&x.status==='ativo'||x.id===oldId||x.history?.some(y=>y.classId===c.id)));
+ const people=(c,oldId)=>sorted(s.students.filter(x=>x.status!=='cancelado'&&(x.classId===c.id&&x.status==='ativo'||x.id===oldId||x.history?.some(y=>y.classId===c.id))));
  const guidance=text=>text?'<p class="callout info"><strong>Orientação institucional</strong> '+esc(text)+'</p>':'';
  const personName=(id,fallback='Estudante')=>s.students.find(x=>x.id===id)?.name||fallback;
  function policies(){

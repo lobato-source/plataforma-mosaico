@@ -18,7 +18,7 @@ export function studentViewState(source,user,school){
  state.schools=[schoolPublic];
  state.networks=source.networks.filter(n=>n.id===school.networkId).map(n=>pick(n,['id','name','type']));
  state.classes=[pick(group,['id','name','year','schoolId','subject','subjects','stage','gradeLevel','active'])];
- state.students=[pick(person,['id','name','classId','schoolId','status','registration'])];
+ state.students=[pick({...person,name:person.socialName||person.name},['id','name','classId','schoolId','status','registration'])];
  state.academicCalendars=source.academicCalendars.filter(c=>c.schoolId===school.id).map(c=>pick(c,['id','schoolId','year','kind','periods']));
  state.educationPolicies=(source.educationPolicies||[]).filter(r=>r.schoolId===school.id||(!r.schoolId&&r.networkId===school.networkId))
   .map(r=>pick(r,['schoolId','networkId','year','max','minimum','annual','method','recovery','trigger','recoveryMode','attendance','items']));

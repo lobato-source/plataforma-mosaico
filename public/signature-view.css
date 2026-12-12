@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.signature-editor { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; align-items:start; }
+.signature-editor .card { min-width:0; align-content:start; }
+.signature-editor [hidden] { display:none !important; }
+.signature-sheet { overflow:hidden; border:1px solid #a7bcc4; border-radius:12px; background:#fff; }
+.signature-sheet canvas { width:100%; height:auto; display:block; touch-action:none; user-select:none; cursor:crosshair; background:linear-gradient(to bottom,transparent calc(76% - 1px),#d6e1e4 76%,transparent calc(76% + 1px)); }
+.signature-sheet canvas[aria-disabled=true] { cursor:default; }
+.signature-upload { display:grid; gap:7px; padding-top:16px; border-top:1px solid var(--line); }
+.signature-upload input[type=file] { min-width:0; width:100%; background:#fff; }
+.signature-paper { background:#fcfcfa; border:1px solid var(--line); border-radius:12px; padding:20px; text-align:center; }
+.signature-impression { min-height:84px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:5px; }
+.signature-impression img { display:block; max-height:100px; max-width:100%; object-fit:contain; }
+.signature-impression span { color:var(--muted); font-size:.88rem; align-self:center; }
+.signature-rule { display:block; margin:auto; max-width:220px; border-top:1px solid #6e818b; padding-top:6px; font-size:.82rem; color:var(--muted); }
+.signature-editor [data-sig=state] { overflow-wrap:anywhere; }
+@media (max-width:840px) { .signature-editor { grid-template-columns:minmax(0,1fr); } }

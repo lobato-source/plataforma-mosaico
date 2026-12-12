@@ -24,7 +24,7 @@ function migrateV2(state,profile={}){
  s.lessons=s.lessons.map(l=>({...l,schoolId:'escola-inicial',authorId:'admin'}));
  s.subjects=[...new Set(s.classes.map(c=>c.subject))].map(name=>({id:id(),schoolId:'escola-inicial',name,active:true,revision:1}));
  for(const key of extraLists)s[key]=[];
- s.settings={supportUrl:'',mascotName:'',notice:'Piloto local. Pessoas de exemplo são fictícias.'};return s;
+ s.settings={supportUrl:'',mascotName:'',notice:'Edição local. Pessoas de exemplo são fictícias.'};return s;
 }
 export function migrate(state,profile={}){
  if(state.schema===4)return state;
@@ -67,12 +67,13 @@ export function visibleState(s,u,schoolId){
  const metrics=allowed.map(c=>({schoolId:c.id,school:c.name,classes:s.classes.filter(x=>x.schoolId===c.id).length,students:s.students.filter(x=>x.schoolId===c.id&&x.status==='ativo').length,lessons:s.lessons.filter(x=>x.schoolId===c.id).length}));
  v.classes=s.classes.filter(c=>c.schoolId===selected&&classAllowed(s,u,c.id));
  const cs=new Set(v.classes.map(c=>c.id));
- v.students=s.students.filter(p=>p.schoolId===selected&&cs.has(p.classId)&&(u.role!=='estudante'||p.id===u.studentId)).map(p=>{if(!isManager(u)){const {guardianContact,guardianName,...rest}=p;return rest;}return p;});
+ v.students=s.students.filter(p=>p.schoolId===selected&&cs.has(p.classId)&&(u.role!=='estudante'||p.id===u.studentId)).map(p=>{if(p.socialName)p={...p,...(isManager(u)?{legalName:p.name}:{}),name:p.socialName};if(!isManager(u)){const {guardianContact,guardianName,...rest}=p;return rest;}return p;});
  const tracking=followupIndex(s);
  v.lessons=s.lessons.filter(l=>l.schoolId===selected&&classAllowed(s,u,l.classId,l.subject)&&(u.role!=='estudante'||l.published));
  const ls=new Set(v.lessons.map(l=>l.id));v.boards=s.boards.filter(b=>ls.has(b.lessonId));v.responses=s.responses.filter(r=>ls.has(r.lessonId)&&(u.role!=='estudante'||r.studentId===u.studentId));
  v.subjects=s.subjects.filter(x=>x.schoolId===selected&&(isManager(u)||u.role==='estudante'||u.assignments?.some(a=>a.subject===x.name)));
  for(const k of ['attendance','incidents'])v[k]=u.role==='estudante'?[]:s[k].filter(x=>ls.has(x.lessonId));
+ if(s.assessmentPlans)v.assessmentPlans=(s.assessmentPlans||[]).filter(x=>x.schoolId===selected&&classAllowed(s,u,x.classId,x.subject));
  v.grades=s.grades.filter(x=>x.schoolId===selected&&classAllowed(s,u,x.classId,x.subject)&&(u.role!=='estudante'||x.studentId===u.studentId));
  for(const k of ['requests','followups']){
   v[k]=[];
@@ -106,6 +107,14 @@ export function validateSnapshot(input){
  const s=input.schema===1?migrate(validateState(input)):[2,3].includes(input.schema)?migrate(input):structuredClone(input);assert(s.schema===4,'Versão de dados incompatível.');
  const unique=(a,k='id')=>assert(new Set(a.map(x=>x[k])).size===a.length,'Identificadores repetidos.');
  for(const key of ['networks','schools','subjects','academicCalendars',...extraLists,...educationLists]){assert(Array.isArray(s[key])&&s[key].length<=50000,`Dados inválidos: ${key}.`);unique(s[key]);}
+ if(s.assessmentPlans!==undefined){
+  assert(Array.isArray(s.assessmentPlans)&&s.assessmentPlans.length<=50000,'Planos de avaliação inválidos.');unique(s.assessmentPlans);
+  const terms=new Set();
+  for(const x of s.assessmentPlans){
+   const term=JSON.stringify([x.classId,x.subject,x.year,x.trimester]);
+   assert(!terms.has(term)&&s.classes.some(c=>c.id===x.classId&&c.schoolId===x.schoolId)&&validPeriod(s,x.schoolId,x.year,x.trimester)&&Array.isArray(x.items)&&x.items.length&&x.items.every(i=>i.max>0&&typeof i.type==='string'&&(!i.date||validDate(i.date))),'Avaliações sem vínculo ou inválidas.');terms.add(term);
+  }
+ }
  for(const c of s.academicCalendars){const error=calendarError(c);assert(!error,error);assert(s.schools.some(x=>x.id===c.schoolId),'Calendário sem escola.');}
  assert(new Set(s.academicCalendars.map(c=>c.schoolId+'|'+c.year)).size===s.academicCalendars.length,'Calendário repetido para escola e ano.');
  const backupBase=structuredClone(s);backupBase.schema=1;

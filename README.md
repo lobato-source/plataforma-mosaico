@@ -3,7 +3,7 @@
 Plataforma educacional de código aberto, mantida pela **AlcateIA**.
 Idealização, desenvolvimento e suporte: **Rodolfo Lobato**.
 
-**Versão 0.6.1 — piloto local para Windows x64.** O programa reúne preparação de aulas e lousa digital com ferramentas locais de gestão e acompanhamento. O projeto prevê ampliar o ambiente virtual de aprendizagem (AVA), o controle de laboratório e as atividades infantis. O código próprio usa **AGPL-3.0-or-later** (arquivo LICENSE). Os componentes de terceiros mantêm suas licenças. Contribuições financeiras são voluntárias.
+**Versão 0.7.0 — edição local para Windows x64.** O programa reúne preparação de aulas e lousa digital com ferramentas locais de gestão e acompanhamento. O projeto prevê ampliar o ambiente virtual de aprendizagem (AVA), o controle de laboratório e as atividades infantis. O código próprio usa **AGPL-3.0-or-later** (arquivo LICENSE). Os componentes de terceiros mantêm suas licenças. Contribuições financeiras são voluntárias.
 
 - Projeto: https://github.com/lobato-source/plataforma-mosaico
 - Apoio: https://apoia.se/plataformamosaico
@@ -11,9 +11,11 @@ Idealização, desenvolvimento e suporte: **Rodolfo Lobato**.
 
 ## Instalar no Windows
 
+**[Baixar a edição pública para Windows e abrir o guia](https://lobato-source.github.io/mosaico-site/)**
+
 O GitHub oferece o código-fonte em **Code → Download ZIP**. O pacote de instalação para Windows é distribuído separadamente e inclui o executável do Node.js.
 
-1. Extraia o arquivo `Mosaico_Local_0.6.1_Windows_x64.zip` inteiro e abra a pasta Mosaico.
+1. Extraia o arquivo `Mosaico_Local_0.7.0_Windows_x64.zip` inteiro e abra a pasta Mosaico.
 2. Execute INSTALAR_MOSAICO.cmd. O runtime Node.js já acompanha o pacote; não precisa instalar npm.
 3. Abra o atalho Mosaico. Na primeira instalação, escolha seu nome de acesso e sua senha; comece sem registros ou com exemplos fictícios.
 4. Baixe e guarde seu código de recuperação.
@@ -22,7 +24,7 @@ A conta principal administra esta instalação e também permite trabalhar como 
 
 ## Atualizar sem perder registros
 
-O instalador atualiza 0.1.0, 0.2.0, 0.2.1, 0.3.0, 0.3.1, 0.4.0, 0.5.0, 0.5.1 e 0.6.0 ou reinstala 0.6.1. Com anexos de aulas, educação infantil ou gestão, a cópia portátil tem extensão .mosaico e inclui os arquivos originais. Sem anexos, a cópia é JSON. Faça as cópias indicadas em public/guia.html, encerre a janela de execução e execute o novo instalador na mesma conta Windows. Ele guarda uma cópia do banco e do programa anterior. Programa: `%LOCALAPPDATA%\Mosaico\programa`. Dados: `%LOCALAPPDATA%\Mosaico\dados`.
+O instalador atualiza 0.1.0, 0.2.0, 0.2.1, 0.3.0, 0.3.1, 0.4.0, 0.5.0, 0.5.1, 0.6.0 e 0.6.1 ou reinstala 0.7.0. Com anexos de aulas, educação infantil ou gestão, a cópia portátil tem extensão .mosaico e inclui os arquivos originais. Sem anexos, a cópia é JSON. Faça as cópias indicadas em public/guia.html, encerre a janela de execução e execute o novo instalador na mesma conta Windows. Ele guarda uma cópia do banco e do programa anterior. Programa: `%LOCALAPPDATA%\Mosaico\programa`. Dados: `%LOCALAPPDATA%\Mosaico\dados`.
 
 Entre com seu acesso anterior. Nas instalações até 0.3.0, a conta principal continua sendo **admin**, com a mesma senha e código de recuperação. Não exclua a base nem restaure JSON se seus registros já estiverem presentes após atualizar.
 
@@ -53,22 +55,18 @@ Abra o endereço local informado pelo programa (normalmente http://127.0.0.1:487
 
 ## Estágio e limites
 
-Este é um **piloto local**, não uma implantação municipal pronta. Acesso compartilhado em rede/web, sincronização, integrações oficiais Drive/SEEDUC, confirmação de ciência online, assinatura certificada, migração integral do sistema escolar anterior e AVA avançado precisam de etapas próprias. O executável Windows não foi executado no ambiente de desenvolvimento desta entrega. O teste automatizado do instalador verifica preservação de arquivos e banco, mas não substitui a instalação de validação no Windows.
+Esta é uma **edição local**, não uma implantação municipal pronta. Acesso compartilhado em rede/web, sincronização, integrações oficiais Drive/SEEDUC, confirmação de ciência online, assinatura certificada, migração integral do sistema escolar anterior e AVA avançado precisam de etapas próprias. O executável Windows não foi executado no ambiente de desenvolvimento desta entrega. O teste automatizado do instalador verifica preservação de arquivos e banco, mas não substitui a instalação de validação no Windows.
 
 O Mosaico nasceu da experiência de Rodolfo Lobato com a docência na rede pública estadual. A AlcateIA mantém o projeto.
 
 ## Contribuir
 
-Use dados fictícios para reproduzir problemas. Ao abrir uma ocorrência, informe a versão, os passos para reproduzir o problema e o resultado observado. Consulte as [orientações para contribuir](CONTRIBUTING.md) e as [alterações da versão 0.6.1](docs/ALTERACOES-0.6.1.md).
+Use dados fictícios para reproduzir problemas. Ao abrir uma ocorrência, informe a versão, os passos para reproduzir o problema e o resultado observado. Consulte as [orientações para contribuir](CONTRIBUTING.md) e as [alterações da versão 0.7.0](docs/ALTERACOES-0.7.0.md).
 
 PDF-Lib, Liberation Sans, JSZip, PDF.js e Node.js conservam as licenças incluídas junto de seus arquivos. A licença do código não torna públicos os registros escolares nem concede direitos sobre marcas.
 
-## Atualização 0.6.1
+## Atualização 0.7.0
 
-A importação de estudantes reconhece listas CSV e Excel, permite conferir a turma, criar a que falta e editar os registros. Um pacote de escola pode ser incorporado à instalação com revisão de matrículas. Os mapas exportados e impressos incluem turma, componente e aula. O calendário identifica a escola, o ano e os períodos carregados.
+O quadro de notas compartilha as avaliações entre os estudantes da turma. O caderno permite levar uma aula ao celular e conferir os lançamentos de volta à instalação de origem. Há controle da situação da matrícula, assinatura gráfica por conta e novos relatórios. O gerador QR local acompanha a licença em [QR-GENERATOR-LICENSE.txt](app/vendor/QR-GENERATOR-LICENSE.txt).
 
-[Guia de publicação e hospedagem](docs/GUIA-PUBLICACAO.md) · [Notas da versão](docs/ALTERACOES-0.6.1.md)
-
-## Atualização 0.6.0
-
-A mesma conta pode alternar entre docência, direção e coordenação nas escolas em que atua. O Ensino Fundamental ganha cadastro por ano escolar, e o estudante tem acesso às próprias atividades, resultados, avisos e oportunidades. O plano de estudos pode ser preenchido por série e disciplina, com revisão do professor. Consulte [as alterações e os caminhos de uso](docs/ALTERACOES-0.6.0.md) e [o guia local](public/guia.html#trabalho-060).
+[Continuidade](docs/Continuidade_Mosaico_0.7.0.md) · [Publicação](docs/GUIA-PUBLICACAO.md) · [Notas da versão](docs/ALTERACOES-0.7.0.md)

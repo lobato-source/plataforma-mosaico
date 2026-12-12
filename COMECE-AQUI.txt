@@ -1,4 +1,4 @@
-Mosaico 0.6.1 · Mantido pela AlcateIA · Mascote Lupi
+Mosaico 0.7.0 · Mantido pela AlcateIA · Mascote Lupi
 
 INSTALAÇÃO NOVA
 1. Extraia o ZIP inteiro e abra a pasta Mosaico.
@@ -13,7 +13,7 @@ JÁ USA O MOSAICO?
 3. Guarde também uma cópia integral da pasta dados, com o programa fechado.
 4. Extraia esta atualização em uma pasta nova e execute INSTALAR_MOSAICO.cmd.
 5. Use a mesma conta do Windows, seu usuário e sua senha anteriores.
-6. Confira a versão 0.6.1 e seus registros. Não restaure JSON se já estiverem presentes.
+6. Confira a versão 0.7.0 e seus registros. Não restaure JSON se já estiverem presentes.
 
 A atualização preserva as contas existentes. Até 0.3.0, a conta principal usa admin.
 O cadastro inicial só aparece quando este computador ainda não tem uma base configurada.
@@ -21,7 +21,11 @@ Não apague a pasta dados para tentar recriar seu acesso.
 Se aparecer o seletor de funções após o login, escolha a função e a escola.
 Leia public/guia.html para o passo a passo completo.
 
-O uso compartilhado por rede e celular ainda exige uma próxima etapa.
+PARA TRABALHAR NO CELULAR
+Abra Turmas > Caderno no celular. Selecione uma aula, baixe o pacote e guarde
+o código separado. No celular, abra o caderno HTML ou use o site do Mosaico.
+Importe o retorno na instalação de origem. Consulte o guia antes da primeira aula.
+Site oficial do projeto: https://lobato-source.github.io/mosaico-site/
 Apoio: https://apoia.se/plataformamosaico
 Contato: contato.rodolfolobato@gmail.com
 

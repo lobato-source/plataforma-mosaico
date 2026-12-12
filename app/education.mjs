@@ -3,6 +3,7 @@ import {assert,text,now} from './domain.mjs';
 import {requireSchool,requireClass,validDate,change,putInto,recordAudit,isManager,norm} from './institution.mjs';
 import {calendarFor,validPeriod} from '../public/periods.mjs';
 import {policyFor,planStages,planBlocks,callStages,careTypes,careCategories,careFields,childRoles,initialItems} from '../public/education-rules.mjs';
+import {planFor} from './assessments.mjs';
 import {grade} from './school.mjs';
 import {isGradedStage,isInfantStage,classSeries} from '../public/school-stages.mjs';
 
@@ -39,7 +40,7 @@ export function configurePolicy(s,u,v) {
     const count=calendarFor(s,c.id,yr).periods.length;
     assert(annual<=max*(method==='sum'?count:1),'O mínimo anual excede a escala de uma escola abrangida. Confira os períodos.');
     const before=policyFor(s,c.id,yr);
-    if(s.grades.some(x=>x.schoolId===c.id&&x.year===yr)||s.secondCalls.some(x=>x.schoolId===c.id&&x.year===yr)){
+    if((s.assessmentPlans||[]).some(x=>x.schoolId===c.id&&x.year===yr)||s.grades.some(x=>x.schoolId===c.id&&x.year===yr)||s.secondCalls.some(x=>x.schoolId===c.id&&x.year===yr)){
       assert(max===before.max&&next.items===before.items,'Já há lançamentos. Preserve a escala e a quantidade de instrumentos neste ano.');
     }
   }
@@ -50,7 +51,7 @@ function context(s,u,v,key,subjectRequired=true){
   const old=previous(s,key,v), subject=subjectRequired?field(v.subject,'Componente curricular',100,true):'';
   const c=requireClass(s,u,v.classId,subject||undefined),yr=year(v.year);
   const student=s.students.find(p=>p.id===v.studentId&&p.schoolId===c.schoolId&&(p.classId===c.id||p.history?.some(h=>h.classId===c.id)));
-  assert(student,'Estudante fora da turma.');
+  assert(student&&student.status!=='cancelado','Estudante fora da turma.');
   assert(!old||(old.classId===c.id&&old.studentId===student.id&&old.year===yr&&(!subjectRequired||old.subject===subject)),'O vínculo do registro deve ser preservado.');
   return {old,c,student,base:{...change(old,v),schoolId:c.schoolId,classId:c.id,year:yr,studentId:student.id,subject}};
 }
@@ -87,7 +88,7 @@ export function studyPlan(s,u,v){
   if(suggestionSource&&suggestionSource!==old?.suggestionSource)event.suggestionSource=suggestionSource;
   const history=[...(old?.history||[]),event];
   const result={...base,...sections,diagnosis,curriculumObjective,suggestionSource,formal,periods,status,targetYear,councilId,teacher,series:field(v.series??old?.series??classSeries(c),'Série',100,complete),city:field(v.city,'Município',120,complete),planDate:day(v.planDate)||new Date().toISOString().slice(0,10),delivered,finished,outcome,history,
-    schoolName:old?.schoolName||s.schools.find(x=>x.id===c.schoolId).name,className:old?.className||c.name,studentName:old?.studentName||student.name,
+    schoolName:old?.schoolName||s.schools.find(x=>x.id===c.schoolId).name,className:old?.className||c.name,studentName:old?.studentName||student.socialName||student.name,
     authorId:old?.authorId||u.id,periodNames:periods.map(p=>calendarFor(s,c.schoolId,base.year).periods[p-1].label)};
   return logSave(s,u,'studyPlans',result,'Plano individual de estudos salvo');
 }
@@ -105,7 +106,7 @@ export function secondCall(s,u,v){
   if(['Agendada','Realizada','Não compareceu'].includes(status))assert(scheduled,'Informe a data da segunda chamada.');
   assert(!scheduled||scheduled>=original,'A segunda chamada deve ocorrer a partir da data original.');
   const gradeRow=s.grades.find(g=>g.classId===c.id&&g.studentId===base.studentId&&g.subject===base.subject&&g.year===base.year&&g.trimester===term);
-  const items=structuredClone(gradeRow?.items?.length?gradeRow.items:initialItems(rule));
+  const items=structuredClone(gradeRow?.items?.length?gradeRow.items:(planFor(s,{...base,trimester:term})?.items||initialItems(rule)));
   const max=items[slot-1].max;
   const score=v.score==null||v.score===''?null:numeric(v.score,0,max,'Nota da segunda chamada');
   assert(status==='Realizada'||score===null,'Uma nota exige situação Realizada.');
@@ -142,7 +143,7 @@ export function careRecord(s,u,v,materials=[]){
   assert(Array.isArray(v.children)&&v.children.length>0&&v.children.length<=200,'Indique ao menos uma criança.');
   const children=v.children.map(x=>{
     const student=s.students.find(p=>p.id===x.studentId&&p.schoolId===c.schoolId&&(p.classId===c.id||old?.children.some(k=>k.studentId===p.id)&&p.history?.some(h=>h.classId===c.id)));
-    assert(student,'Criança fora da turma.');return {studentId:student.id,role:choice(x.role,childRoles,'o vínculo da criança'),note:field(x.note,'Síntese individual',1000)};
+    assert(student&&student.status!=='cancelado','Criança fora da turma.');return {studentId:student.id,role:choice(x.role,childRoles,'o vínculo da criança'),note:field(x.note,'Síntese individual',1000)};
   });
   assert(new Set(children.map(x=>x.studentId)).size===children.length,'Criança repetida.');
   const date=validDate(v.date),time=field(v.time,'Hora',5,true);assert(/^([01]\d|2[0-3]):[0-5]\d$/.test(time),'Hora inválida.');

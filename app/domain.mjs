@@ -2,7 +2,7 @@
 import {mayEditResponse} from '../public/record-editing.mjs';
 import {randomUUID, createHash} from 'node:crypto';
 import {validPeriod,calendarFor,schoolOfClass} from '../public/periods.mjs';
-export const VERSION='0.6.1';
+export const VERSION='0.7.0';
 export function assert(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status});}
 export function text(value,label,max=1000,required=false){assert(typeof value==='string',`${label}: informe um texto.`);const v=value.trim();assert(v.length<=max,`${label}: limite de ${max} caracteres.`);assert(!required||v.length>0,`${label}: preencha este campo.`);return v;}
 const str=(v,label,max=1000,required=false)=>text(v??'',label,max,required);
@@ -59,7 +59,7 @@ export function submitResponse(state,input,actor){
  const lesson=state.lessons.find(x=>x.id===input.lessonId&&x.published);
  assert(lesson,'A aula não está publicada.',404);
  const student=state.students.find(x=>x.id===input.studentId&&x.classId===lesson.classId);
- assert(student,'Estudante não pertence à turma desta aula.',403);
+ assert(student&&student.status!=='cancelado','Estudante não pertence à turma desta aula.',403);
  assert(input.lessonRevision===lesson.revision,'A aula mudou. Reabra a atividade para responder à versão atual.',409);
  if(actor?.role==='estudante')assert(actor.studentId===student.id,'Responda apenas pela sua conta.',403);
  const sameActivity=x=>x.lessonId===lesson.id&&x.studentId===student.id;
@@ -99,7 +99,7 @@ function responseVersions(row,timestamp){
  }
  return result;
 }
-export function putFeedback(state,input){const r=state.responses.find(x=>x.id===input.id);assert(r,'Resposta não encontrada.',404);assert(input.revision===r.revision,'A devolutiva mudou. Atualize a tela.',409);r.feedback=str(input.feedback,'Devolutiva',4000,true);r.reviewedAt=now();r.revision++;return r;}
+export function putFeedback(state,input){const r=state.responses.find(x=>x.id===input.id);assert(r,'Resposta não encontrada.',404);assert(!state.students.some(p=>p.id===r.studentId&&p.status==='cancelado'),'Matrícula cancelada.');assert(input.revision===r.revision,'A devolutiva mudou. Atualize a tela.',409);r.feedback=str(input.feedback,'Devolutiva',4000,true);r.reviewedAt=now();r.revision++;return r;}
 export function validateState(v,maxStudents=1000,maxClasses=50){
  assert(v&&v.schema===1,'Backup de versão incompatível.');
  for(const [k,max] of Object.entries({classes:maxClasses,students:maxStudents,lessons:500,boards:500,responses:50000}))assert(Array.isArray(v[k])&&v[k].length<=max,`Backup inválido: ${k}.`);

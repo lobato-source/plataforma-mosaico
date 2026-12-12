@@ -40,7 +40,7 @@ export function schoolWork(s,u,v,materials=[]){
  assert(financial?(Number.isFinite(amount)&&amount>=0&&amount<=1e12):amount===null,'Confira o valor do lançamento financeiro.');
  const classId=v.classId||'',studentId=v.studentId||'',lessonId=v.lessonId||'';
  if(classId)assert(s.classes.some(c=>c.id===classId&&c.schoolId===sid),'Turma fora da escola selecionada.');
- if(studentId)assert(classId&&s.students.some(p=>p.id===studentId&&p.schoolId===sid&&(p.classId===classId||p.history?.some(h=>h.classId===classId))),'Vínculo individual inválido.');
+ if(studentId)assert(classId&&s.students.some(p=>p.id===studentId&&p.status!=='cancelado'&&p.schoolId===sid&&(p.classId===classId||p.history?.some(h=>h.classId===classId))),'Vínculo individual inválido.');
  if(lessonId)assert(s.lessons.some(l=>l.id===lessonId&&l.schoolId===sid&&l.classId===classId),'Aula fora da turma selecionada.');
  const outcome=str(v.outcome,'Devolutiva ou resultado',2500,v.status==='Concluído');
  const record={...change(old,v),schoolId:sid,office,area:v.area,kind:v.kind,status:v.status,date,due,title:str(v.title,'Assunto',180,true),responsible:str(v.responsible,'Responsável',180,true),reference:str(v.reference,'Referência',400),detail:str(v.detail,'Registro e providências',3500,true),outcome,

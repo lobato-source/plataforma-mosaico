@@ -32,13 +32,13 @@ export function trackingView(h,editId,request){
  const filter='<div class="toolbar">'+sel('Filtrar por turma','trackingClass',[{id:'',name:'Todas as turmas autorizadas'},...groupOptions],selected)+
   (request?exports('requests',{classId:selected}):'')+'</div>';
  const cards=filtered.map(r=>{
-  const student=students.get(r.studentId),name=esc(r.studentName||student?.name||'Estudante');
+  const student=students.get(r.studentId),name=esc(student?.name||r.studentName||'Estudante');
   const contact=request&&manager&&student?.guardianContact?'<p><strong>Responsável</strong> '+esc(student.guardianName)+'<br><strong>Contato</strong> '+esc(student.guardianContact)+'</p>':'';
   const automatic=r.automatic?'<p class="small">Solicitação automática por intercorrências do período letivo.</p>':'';
   const warning=r.belowThreshold?'<p class="callout">Após anulação de registro, há menos de três intercorrências. Confira o encaminhamento.</p>':'';
   return '<article class="card stack"><div class="row between"><h2>'+name+'</h2><span class="pill">'+esc(statuses.find(a=>a.id===r.status)?.name||r.status)+'</span></div><p class="small">'+esc(groupLabel(r.classId))+'</p>'+automatic+warning+'<p>'+esc(request?r.reason:r.description)+'</p><p>'+esc(r.notes)+'</p>'+contact+
-   '<div class="actions"><a class="button" href="#'+key+'/'+esc(r.id)+'">Editar '+(request?'pedido de conversa':'encaminhamento')+'</a>'+
-   (request&&manager?'<button type="button" data-x="contact-text" data-id="'+esc(r.id)+'">Preparar mensagem</button>':'')+'</div></article>';
+   (student?.status==='cancelado'?'<small>Matrícula cancelada · registro histórico</small>':'<div class="actions"><a class="button" href="#'+key+'/'+esc(r.id)+'">Editar '+(request?'pedido de conversa':'encaminhamento')+'</a>'+
+   (request&&manager?'<button type="button" data-x="contact-text" data-id="'+esc(r.id)+'">Preparar mensagem</button>':'')+'</div>')+'</article>';
  }).join('');
  const hasForm=record||activeGroups.size>0;
  const identity=record?hidden('classId',record.classId)+hidden('studentId',record.studentId)+'<p><strong>'+esc(record.studentName||students.get(record.studentId)?.name||'Estudante')+'</strong><br>'+esc(groupLabel(record.classId))+'</p>':

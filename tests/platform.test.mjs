@@ -29,7 +29,7 @@ test('perfis, importação, frequência, notas, conselho, relatório assinado e 
   const addUser=async(login,role,extra={})=>post('users',{login,name:'Pessoa '+login,role,schoolIds:[sid],assignments:role==='docente'?[{classId:c.id,subject:l.subject}]:[],password:'SenhaDeTeste123',active:true,...extra});
   await addUser('prof','docente');await addUser('gestao','gestao',{function:'Secretaria'});await addUser('aluno','estudante',{studentId:p.id});await addUser('rede','rede',{networkId:s.networks[0].id,schoolIds:[]});
   await login('prof');s=(await call('state')).body.state;assert.equal(s.classes.length,1);assert.equal(s.schools.length,1);assert.equal(s.students[0].guardianContact,undefined);assert.equal((await call('context',{schoolId:second.id})).status,403);
-  assert.equal((await call('roster',{kind:'student',schoolId:sid,name:'Invasão',classId:c.id})).status,403);
+  assert.equal((await call('roster',{kind:'student',name:'Fora do vínculo',classId:otherClass.id,schoolId:otherClass.schoolId})).status,403);
   assert.equal((await call('lessons',{...l,id:undefined,classId:otherClass.id,subject:'História'})).status,403);
   assert.equal((await call('lessons',{...l,id:undefined,subject:'Filosofia'})).status,403);
   await post('attendance',{lessonId:l.id,rows:[{studentId:p.id,statuses:['P','JP'],justification:'Atestado em conferência'}]});

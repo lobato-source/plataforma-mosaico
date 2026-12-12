@@ -9,6 +9,7 @@ export function appendAmendment(state, actor, input) {
  assert(collections.has(input.kind), 'Tipo de registro inválido.');
  const record = state[input.kind].find(row => row.id === input.id);
  assert(record, 'Registro não encontrado.', 404);
+ if(record.studentId)assert(!state.students.some(p=>p.id===record.studentId&&p.status==='cancelado'),'A matrícula está cancelada.');
  const incident = input.kind === 'incidents';
  const lesson = incident ? state.lessons.find(item => item.id === record.lessonId) : null;
  const classId = incident ? lesson?.classId : record.classId;

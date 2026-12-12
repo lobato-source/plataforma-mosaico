@@ -31,7 +31,7 @@ function symbol(name) {
 const pageActions = {
   home:[['#lesson/new/edit','Preparar aula','book'], ['#attendance','Fazer chamada','check'], ['#indicators','Ver notas e frequência','chart']],
   classes:[['#attendance','Fazer chamada','check'], ['#requests','Conversar com responsáveis','chat']],
-  lessons:[['#lesson/new/edit','Preparar aula','add'], ['#lesson/new/materials','Criar aula com arquivo','file'], ['#maps','Ver mapas mentais','map']],
+  lessons:[['#lesson/new/edit','Nova aula','add'], ['#lesson/new/materials','Criar aula com arquivo','file'], ['#maps','Ver mapas mentais','map']],
   boards:[['#lessons','Escolher uma aula','book'], ['#maps','Ver mapas mentais','map']],
   grades:[['#makeups','Registrar segunda chamada','calendar'], ['#indicators','Conferir notas e frequência','chart']],
   indicators:[['#grades','Lançar notas','check'], ['#plans','Preparar plano de estudos','report']],
@@ -86,7 +86,14 @@ function actionsFor(section,user,state,hash) {
 }
 
 export function contextPanel(section,user,state,hash) {
-  const actions=actionsFor(section,user,state,hash);
+  const actions=[...actionsFor(section,user,state,hash)];
+  if(['admin','gestao','docente'].includes(user.role)){
+    if(['classes','attendance','grades','indicators','plans','makeups','requests','followups','management','care','reports','councils','student','lesson','responses','imports'].includes(section))
+      actions.push(['#situacao','Cancelar ou reativar matrícula','group']);
+    if(['attendance','grades','classes'].includes(section))actions.push(['#mobile','Caderno no celular','download']);
+    if(['reports','councils','plans','care','lessons'].includes(section))actions.push(['#signature','Minha assinatura','report']);
+    if(section==='classes')actions.unshift(['#classes/new','Lançar estudante','add']);
+  }
   if (!actions.length) return '';
   const items=actions.map(([target,label,icon])=>{
     const content='<span class="context-icon">'+symbol(icon)+'</span><span>'+escape(label)+'</span>';
