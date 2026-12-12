@@ -1,0 +1,173 @@
+{
+  "versao": "0.7.0",
+  "commit": "c86c5d9f1db345cb1ca1d808d6812708d6294d13",
+  "arquivos": {
+    "Mosaico_Local_0.7.0_Windows_x64.zip": {
+      "bytes": 38404466,
+      "sha256": "8615fad32b52e2a4826eebf312eb021d639c082c1179dca5c49c12f6eb496733"
+    },
+    "Guia_Publicacao_Mosaico_0.7.0.md": {
+      "bytes": 3886,
+      "sha256": "d536a762d806652c446d65a02d2671de26e5980967a16aff79337dd047707eb3"
+    },
+    "Continuidade_Mosaico_0.7.0.md": {
+      "bytes": 8230,
+      "sha256": "1e0c0ef451296d4ecfdb8107cd1e4e768d5b7d740072c6f5f3841a038adab48c"
+    },
+    "Caderno_Mosaico_0.7.0.html": {
+      "bytes": 34587,
+      "sha256": "2509dcfd77b72f7b8c67b42a8bd99e580599acc15d5bd0f4043574a86e8dccab"
+    },
+    "Guia_Mosaico_Local_0.7.0.html": {
+      "bytes": 719548,
+      "sha256": "5670b50c21b4adc9d409b8d61ce34a7ded4ed722c3f7561bd774834fe3933daf"
+    },
+    "Mosaico_Site_Publico_0.7.0.zip": {
+      "bytes": 40526383,
+      "sha256": "cbbfdef34a12d0fab436e3635603a62ff82cf7dbdd89c99c9668c64f61db3c6f"
+    }
+  },
+  "site": {
+    "commit": "a61846c7ce01920ba88d4931c7e29773de49e2d9",
+    "url": "https://lobato-source.github.io/mosaico-site/",
+    "distribuicao": "O site publicado reúne as 26 partes estáticas e confere o SHA-256 do ZIP no navegador antes de salvar. A cópia avulsa do site inclui o mesmo ZIP inteiro.",
+    "partes": [
+      {
+        "arquivo": "downloads/0.7.0/mosaico.001.bin",
+        "bytes": 1500000,
+        "git_blob": "e1e5624b1fbd655b4deb193c4154eb386d86b250"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.002.bin",
+        "bytes": 1500000,
+        "git_blob": "95a0f63445ee384d6c4651cab49aa593cdbbeeed"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.003.bin",
+        "bytes": 1500000,
+        "git_blob": "6959434ca7cdae890dcc0480efccef480e7723e6"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.004.bin",
+        "bytes": 1500000,
+        "git_blob": "402cb365c6e232479af2de51c62c947a92ce24ec"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.005.bin",
+        "bytes": 1500000,
+        "git_blob": "982e190183b499927e5364bbfef7b8dab32f8cbd"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.006.bin",
+        "bytes": 1500000,
+        "git_blob": "aed74bdbf6b71744771a66479c03f83cea985e0b"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.007.bin",
+        "bytes": 1500000,
+        "git_blob": "d09be07dfd8fa2cd5a30a6a06feaa9af63800a27"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.008.bin",
+        "bytes": 1500000,
+        "git_blob": "e56993062b9bc375e2a50d1c272728a9fcc07a4d"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.009.bin",
+        "bytes": 1500000,
+        "git_blob": "21eb10b36e9b2bccc3c549a0c1535ee813c67ddc"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.010.bin",
+        "bytes": 1500000,
+        "git_blob": "8cb34580f321073e12972be45c84a1c5f92af472"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.011.bin",
+        "bytes": 1500000,
+        "git_blob": "6031202d5bfded75f6598ec1575efe3a4f98ea9e"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.012.bin",
+        "bytes": 1500000,
+        "git_blob": "67e74f339d8b54f332b5ae651ade94c1fcf05805"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.013.bin",
+        "bytes": 1500000,
+        "git_blob": "798c7aa7aaec9e357fd5856cd05256d6423435bb"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.014.bin",
+        "bytes": 1500000,
+        "git_blob": "9b3c91fccb9d8317b2540babdbe13d946cecf322"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.015.bin",
+        "bytes": 1500000,
+        "git_blob": "ffac085f28dac29379c7eb2ddefb470ed5694f02"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.016.bin",
+        "bytes": 1500000,
+        "git_blob": "51038bb2bb774513aa36a816aa273a9e11304503"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.017.bin",
+        "bytes": 1500000,
+        "git_blob": "2f0de30167262d76302b8a64e01483bbf5fb72ad"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.018.bin",
+        "bytes": 1500000,
+        "git_blob": "12de11ab6f705bd784c9a2ec2a1eeceed9dc519b"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.019.bin",
+        "bytes": 1500000,
+        "git_blob": "2692844cf9c85906b12548c9cad571e27193db43"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.020.bin",
+        "bytes": 1500000,
+        "git_blob": "40d887726fd709d7bfcf758f62aca245a31928b0"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.021.bin",
+        "bytes": 1500000,
+        "git_blob": "f1e6d268f0a034a4ab4890996af5f728e638d318"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.022.bin",
+        "bytes": 1500000,
+        "git_blob": "0d257ae5141cebf52adcedb07603226a88858a4f"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.023.bin",
+        "bytes": 1500000,
+        "git_blob": "f0ba6d1ac1f12a71600e89e63fd9662c4232c1d9"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.024.bin",
+        "bytes": 1500000,
+        "git_blob": "2427865e1c3abbb9dd45dbb9ef16cab593e053df"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.025.bin",
+        "bytes": 1500000,
+        "git_blob": "c6a882bb354aa3af2167619b7ff2acb7a9cddfc3"
+      },
+      {
+        "arquivo": "downloads/0.7.0/mosaico.026.bin",
+        "bytes": 904466,
+        "git_blob": "fbd527b11ae3f77f1cb262a906ea2ceaa5c84d91"
+      }
+    ]
+  },
+  "verificacoes": [
+    "84 testes passaram também no conteúdo extraído do ZIP em Linux e Node 24.",
+    "Instalação nova e atualização da base fictícia 0.6.1 com o instalador Node verificadas.",
+    "As duas edições do site utilizam o mesmo pacote Windows.",
+    "Windows nativo, atalho PowerShell e dispositivos móveis físicos pendentes de confirmação."
+  ]
+}
