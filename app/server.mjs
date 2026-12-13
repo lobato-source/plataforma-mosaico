@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {firstUse,selectUse} from './first-use.mjs';
+import {iaClient} from './iaClient.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,6 +38,7 @@ const recovery=()=>randomBytes(16).toString('hex').match(/.{1,4}/g).join('-').to
 const validPassword=s=>{assert(typeof s==='string'&&s.length>=10&&s.length<=256,'Use uma senha com dez a 256 caracteres.');return s;};
 export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'.local','share'),'Mosaico','dados')}={}){
  const store=openStore(dataDir),sessions=new Map(),attempts=new Map();
+ const ia=iaClient(store);
  if(store.get('profile'))store.localBackup('abertura');
  function checkRate(key){const r=attempts.get(key);assert(!r||r.until<Date.now()||r.count<8,'Muitas tentativas. Aguarde cinco minutos.',429);}
  function failure(key){const old=attempts.get(key);attempts.set(key,{count:old&&old.until>Date.now()?old.count+1:1,until:Date.now()+300000});}
@@ -106,12 +109,12 @@ export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(pr
    if(p==='/api/setup'&&req.method==='POST'){
     assert(!store.get('auth'),'A configuração já foi concluída.',409);
     const name=text(input.name,'Nome',120,true),school=text(input.school,'Escola ou espaço de trabalho',180,true),login=accessName(input.login),pass=validPassword(input.password),state=firstState(school,input.initialData);const code=recovery();
-    store.transaction(()=>{assert(!store.get('auth'),'A configuração já foi concluída.',409);store.set('profile',{name,school});store.set('auth',{login,password:passwordHash(pass),recovery:hash(code)});store.set('state',state);});store.localBackup('inicio');return json({ok:true,login,recoveryCode:code});
+    const start=store.transaction(()=>{assert(!store.get('auth'),'A configuração já foi concluída.',409);store.set('profile',{name,school});store.set('auth',{login,password:passwordHash(pass),recovery:hash(code)});store.set('state',state);return firstUse(store,input,passwordHash);});store.localBackup('inicio');return json({ok:true,login,recoveryCode:code,studentLogin:start?.studentLogin});
    }
    if(p==='/api/login'&&req.method==='POST'){
     checkRate('login');assert(store.get('auth'),'Configure seu acesso primeiro.',409);const login=String(input.login||'admin').trim().toLowerCase(),user=allUsers(store).find(u=>u.login===login&&u.active);const credential=user?.id==='admin'?store.get('auth').password:user?.password;
     if(!user||!passwordOK(input.password,credential)||user.role==='estudante'&&!schoolsFor(store.get('state'),user).length){failure('login');return json({error:'Usuário ou senha incorretos.'},401);}attempts.delete('login');
-    const token=randomBytes(32).toString('hex');sessions.set(hash(token),{until:Date.now()+12*60*60*1000,userId:user.id,schoolId:'',profileId:choicesFor(store.get('state'),user,grantsFor(store,user.id)).length>1?null:primary});return json({ok:true},200,{'Set-Cookie':`mosaico_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`});
+    const token=randomBytes(32).toString('hex');sessions.set(hash(token),{until:Date.now()+12*60*60*1000,userId:user.id,schoolId:'',profileId:selectUse(store,user,input.openAs)});return json({ok:true},200,{'Set-Cookie':`mosaico_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`});
    }
    if(p==='/api/recover'&&req.method==='POST'){
     checkRate('recover');const code=typeof input.code==='string'?input.code.trim().toUpperCase():'';const auth=store.get('auth');if(!auth||hash(code)!==auth.recovery){failure('recover');return json({error:'Código de recuperação incorreto.'},401);}const pass=validPassword(input.password);const newCode=recovery();store.set('auth',{...auth,password:passwordHash(pass),recovery:hash(newCode)});sessions.clear();attempts.clear();return json({ok:true,login:auth.login||'admin',recoveryCode:newCode});
@@ -126,6 +129,12 @@ export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(pr
     if(req.method==='POST'&&p!=='/api/logout'&&req.headers['x-mosaico-funcao'])
      assert(req.headers['x-mosaico-funcao']===user.profileId,'A função ativa mudou em outra aba. Recarregue e confira antes de salvar.',409);
     const view=()=>visibleState(store.get('state'),user,active.schoolId);
+    if(p.startsWith('/api/ia/')){
+     const result=await ia.handle(p.slice('/api/ia/'.length),req.method,user,view,input);
+     const fresh=session(req);
+     assert(fresh?.user?.id===user.id&&fresh.user.profileId===user.profileId&&fresh.schoolId===active.schoolId,'A sessão ou escola mudou. Abra novamente o assistente.',409);
+     return json(result);
+    }
     const file=result=>{res.writeHead(200,{...headers,'Content-Type':result.type,'Content-Disposition':`attachment; filename="${result.filename}"`});res.end(result.bytes);};
     const materialRoute=p.match(/^\/api\/(lessons|care-records|management-records)\/([\w-]+)\/materials\/([a-f0-9]{64})$/);
     if(materialRoute&&req.method==='GET'){
@@ -142,7 +151,7 @@ export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(pr
     }
     if(p==='/api/logout'&&req.method==='POST'){sessions.delete(hash(tokenOf(req)));return json({ok:true},200,{'Set-Cookie':'mosaico_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
     if(p==='/api/my-signature'&&req.method==='GET')return json(ownSignature(store,user));
-    if(p==='/api/state'&&req.method==='GET'){const v=view();return json({...v,profile:store.get('profile'),version:VERSION,lastBackup:user.role==='admin'?store.get('lastBackup'):null,user:safeUser(user),choices:active.choices,profileGrants:user.role==='admin'?store.get('functionGrants')||{}:null,users:user.role==='admin'?allUsers(store).map(safeUser):[],accessCatalog:user.role==='admin'?{professionals:store.get('state').professionals,classes:store.get('state').classes,students:store.get('state').students.map(p=>({id:p.id,name:p.socialName||p.name,schoolId:p.schoolId,classId:p.classId,status:p.status}))}:null});}
+    if(p==='/api/state'&&req.method==='GET'){const v=view();return json({...v,iaEnabled:ia.canUse(user),profile:store.get('profile'),version:VERSION,lastBackup:user.role==='admin'?store.get('lastBackup'):null,user:safeUser(user),choices:active.choices,profileGrants:user.role==='admin'?store.get('functionGrants')||{}:null,users:user.role==='admin'?allUsers(store).map(safeUser):[],accessCatalog:user.role==='admin'?{professionals:store.get('state').professionals,classes:store.get('state').classes,students:store.get('state').students.map(p=>({id:p.id,name:p.socialName||p.name,schoolId:p.schoolId,classId:p.classId,status:p.status}))}:null});}
     if(req.method==='POST'){
      if(p==='/api/my-signature')return json(await saveSignature(store,user,input));
      if(p==='/api/mobile/export'||p==='/api/mobile/preview'||p==='/api/mobile/import'){
@@ -227,11 +236,12 @@ export function createServer({dataDir=process.env.MOSAICO_DATA_DIR||path.join(pr
    const rel=p==='/'?'index.html':p.slice(1);const file=path.resolve(root,'public',rel);
    assert(file.startsWith(path.join(root,'public')+path.sep)&&!rel.split('/').some(part=>part.startsWith('.'))&&/\.(html|mjs|cjs|css|jpeg|png|md)$/.test(rel)&&fs.existsSync(file)&&fs.statSync(file).isFile(),'Página não encontrada.',404);
    const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.cjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpeg':'image/jpeg','.png':'image/png','.md':'text/plain; charset=utf-8'};
-   if(rel==='caderno.html')headers['Content-Disposition']='attachment; filename="Caderno_Mosaico_0.7.0.html"';
+   if(rel==='caderno.html')headers['Content-Disposition']='attachment; filename="Caderno_Mosaico_0.8.0.html"';
    res.writeHead(200,{...headers,'Content-Type':mime[path.extname(file)]});if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);
   }catch(e){if(!res.headersSent)json({error:e.status?e.message:'Não foi possível concluir. Seus registros anteriores foram preservados.'},e.status||500);else res.end();if(!e.status)console.error(e.message);}
  });
- server.on('close',()=>store.db.close());return {server,store};
+ server.once('listening',()=>{void ia.start();});
+ server.on('close',()=>{ia.close();store.db.close();});return {server,store};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {server}=createServer();const port=4873;

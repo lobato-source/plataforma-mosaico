@@ -1,0 +1,6 @@
+Mosaico • Lupi
+Modelo do perfil separado do OpenClaw. Não copie chaves para este arquivo.
+O instalador opcional copia esta pasta em %LOCALAPPDATA%\Mosaico\ia-openclaw.
+A aplicação gera a configuração efetiva no subdiretório estado, com acesso limitado a este computador.
+Para desligar o início automático, use Configurações > Assistente IA (OpenClaw), desmarque a opção e salve.
+A inicialização automática ocorre ao abrir o programa. Não é um serviço do Windows.

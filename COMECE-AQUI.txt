@@ -1,9 +1,9 @@
-Mosaico 0.7.0 · Mantido pela AlcateIA · Mascote Lupi
+Mosaico 0.8.0 · Mantido pela AlcateIA · Mascote Lupi
 
 INSTALAÇÃO NOVA
 1. Extraia o ZIP inteiro e abra a pasta Mosaico.
 2. Execute INSTALAR_MOSAICO.cmd e abra o atalho Mosaico.
-3. Informe seu nome, escolha nome de acesso e senha e identifique sua escola ou espaço.
+3. Escolha o tipo de uso. Informe seu nome, escolha nome de acesso e senha e identifique sua escola ou espaço.
 4. Escolha começar sem registros ou com exemplos fictícios.
 5. Baixe e guarde o código de recuperação antes de entrar.
 
@@ -13,7 +13,7 @@ JÁ USA O MOSAICO?
 3. Guarde também uma cópia integral da pasta dados, com o programa fechado.
 4. Extraia esta atualização em uma pasta nova e execute INSTALAR_MOSAICO.cmd.
 5. Use a mesma conta do Windows, seu usuário e sua senha anteriores.
-6. Confira a versão 0.7.0 e seus registros. Não restaure JSON se já estiverem presentes.
+6. Confira a versão 0.8.0 e seus registros. Não restaure JSON se já estiverem presentes.
 
 A atualização preserva as contas existentes. Até 0.3.0, a conta principal usa admin.
 O cadastro inicial só aparece quando este computador ainda não tem uma base configurada.
@@ -32,3 +32,15 @@ Contato: contato.rodolfolobato@gmail.com
 LISTAS E ARQUIVOS DE AULA
 Turmas > Turmas e estudantes > Importar lista de estudantes.
 Aulas > Minhas aulas e conteúdos > Criar aula com arquivo. Também é possível anexar arquivos ao editar uma aula.
+
+CHAMADA E PERFIS
+Caixa marcada indica presença. Desmarque para registrar falta em cada tempo.
+No celular, confira e confirme as presenças restantes antes de exportar o retorno.
+Use Trocar função para outros vínculos e Sair para encerrar a sessão.
+
+LUPI OPCIONAL
+Instale o diário primeiro. Feche a janela do programa e leia o guia em public/guia.html.
+O arquivo INSTALAR_IA_OPCIONAL.cmd verifica o Node.js x64 com npm e o Ollama.
+Ele solicita confirmação antes da instalação global do OpenClaw.
+No Mosaico, entre como Administrador e abra Ajustes > Assistente IA (OpenClaw).
+Nenhuma chave é necessária para usar o diário. Não publique seus dados ou credenciais.

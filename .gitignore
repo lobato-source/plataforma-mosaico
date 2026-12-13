@@ -4,3 +4,10 @@ dados/
 *.sqlite*
 node_modules/
 test-results/
+
+# Configuração de uso local
+ia-local.key
+ia-openclaw/estado/
+ia-openclaw/instalacao.json
+*.anterior-*
+.env

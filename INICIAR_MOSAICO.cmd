@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Mosaico - piloto local
+title Mosaico - diario local
 if not exist "runtime\node.exe" (
   echo O componente de execucao nao foi encontrado.
   echo Extraia a pasta completa do ZIP e tente novamente.

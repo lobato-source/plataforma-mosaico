@@ -1,6 +1,6 @@
-# Publicação do Mosaico 0.7.0
+# Publicação do Mosaico 0.8.0
 
-12 de dezembro de 2026
+13 de dezembro de 2026
 
 Divulgue **[https://lobato-source.github.io/mosaico-site/](https://lobato-source.github.io/mosaico-site/)**. A página funciona sem login e reúne o download para Windows, o guia, o caderno e a campanha. O servidor do diário e o banco escolar ficam no computador que instalou o programa.
 
@@ -8,9 +8,15 @@ Divulgue **[https://lobato-source.github.io/mosaico-site/](https://lobato-source
 
 1. No navegador, abra uma janela privativa. No Chrome e no Edge, pressione **Ctrl + Shift + N**.
 2. Cole o endereço acima. Confira o botão **Baixar para Windows**. Clique uma vez e aguarde o download.
-3. Pressione **Ctrl + J**. Localize **Mosaico_Local_0.7.0_Windows_x64.zip**. Abra a pasta, clique com o botão direito no arquivo e selecione **Extrair tudo**.
+3. Pressione **Ctrl + J**. Localize **Mosaico_Local_0.8.0_Windows_x64.zip**. Abra a pasta, clique com o botão direito no arquivo e selecione **Extrair tudo**.
 4. Abra a pasta extraída, depois **Mosaico**. Confira **INSTALAR_MOSAICO.cmd**, **COMECE-AQUI.txt** e **runtime/node.exe**. Para atualizar uma instalação, faça a cópia de segurança descrita no [guia](https://lobato-source.github.io/mosaico-site/guia.html#atualizar).
 5. No celular, abra o mesmo endereço e escolha o caderno. Para experimentar, use uma instalação de demonstração e cadastros fictícios.
+
+## Conferir a página de arquivos
+
+Abra [Arquivos para baixar](https://lobato-source.github.io/mosaico-site/?v=080#arquivos). Confira seis downloads individuais e o botão do conjunto. O instalador opcional da IA está dentro do pacote de Windows. Não é preciso publicar credenciais, arquivos de configuração da máquina ou bases locais para instalar. Abra o ZIP e leia o guia antes de executar comandos.
+
+A página ao vivo distribui os pacotes em partes e confere o SHA-256 no navegador. A cópia portátil do site traz o instalador inteiro e links diretos para o programa e os documentos. O próprio arquivo de distribuição do site e o conjunto completo estão disponíveis na página oficial. Preserve a publicação atual ao atualizar os arquivos de uma versão.
 
 ## Onde manter cada parte
 

@@ -5,7 +5,7 @@ const fields = {
   'academic': ['kind'], 'academic-filter': ['schoolId', 'year'], network: ['name', 'type'], school: ['networkId', 'name'],
   student: ['name', 'classId'], class: ['name', 'year', 'subject'],
   subject: ['name'], professional: ['name', 'function'], user: ['name', 'login', 'role'],
-  incident: ['studentId', 'kind', 'description'],
+  incident: ['studentId', 'kind'],
   grade: ['type0', 'type1', 'type2', 'max0', 'max1', 'max2'],
   reports: ['filter'], council: ['classId', 'date', 'year', 'trimester', 'summary'],
   request: ['studentId', 'reason', 'year', 'trimester'],
@@ -66,14 +66,7 @@ function syncForm(form) {
   if (kind === 'import-map' && form.dataset.importKind === 'students') {
     required(form, 'defaultClassId', form.elements.namedItem('className').value === '');
   }
-  if (kind === 'attendance') {
-    for (const input of form.querySelectorAll('input[name^="why-"]')) {
-      const id = input.name.slice(4);
-      const statuses = ['t1-', 't2-'].map(prefix => form.elements.namedItem(prefix + id));
-      statuses.forEach(el => { el.required = true; });
-      input.required = statuses.some(el => ['JP', 'JV'].includes(el.value));
-    }
-  }
+  // Na chamada, a caixa desmarcada é uma falta válida. A justificativa é opcional.
   if (kind === 'edu-plan') {
     const status = form.elements.namedItem('status').value;
     for(const name of ['series','city','delivered','diagnosis','goals','methodology','assessment','schedule']) required(form, name, status !== 'Rascunho');

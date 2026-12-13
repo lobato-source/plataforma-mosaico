@@ -3,7 +3,7 @@
 Plataforma educacional de código aberto, mantida pela **AlcateIA**.
 Idealização, desenvolvimento e suporte: **Rodolfo Lobato**.
 
-**Versão 0.7.0 — edição local para Windows x64.** O programa reúne preparação de aulas e lousa digital com ferramentas locais de gestão e acompanhamento. O projeto prevê ampliar o ambiente virtual de aprendizagem (AVA), o controle de laboratório e as atividades infantis. O código próprio usa **AGPL-3.0-or-later** (arquivo LICENSE). Os componentes de terceiros mantêm suas licenças. Contribuições financeiras são voluntárias.
+**Versão 0.8.0 — edição local para Windows x64.** O programa reúne preparação de aulas e lousa digital com ferramentas locais de gestão e acompanhamento. O projeto prevê ampliar o ambiente virtual de aprendizagem (AVA), o controle de laboratório e as atividades infantis. O código próprio usa **AGPL-3.0-or-later** (arquivo LICENSE). Os componentes de terceiros mantêm suas licenças. Contribuições financeiras são voluntárias.
 
 - Projeto: https://github.com/lobato-source/plataforma-mosaico
 - Apoio: https://apoia.se/plataformamosaico
@@ -15,7 +15,7 @@ Idealização, desenvolvimento e suporte: **Rodolfo Lobato**.
 
 O GitHub oferece o código-fonte em **Code → Download ZIP**. O pacote de instalação para Windows é distribuído separadamente e inclui o executável do Node.js.
 
-1. Extraia o arquivo `Mosaico_Local_0.7.0_Windows_x64.zip` inteiro e abra a pasta Mosaico.
+1. Extraia o arquivo `Mosaico_Local_0.8.0_Windows_x64.zip` inteiro e abra a pasta Mosaico.
 2. Execute INSTALAR_MOSAICO.cmd. O runtime Node.js já acompanha o pacote; não precisa instalar npm.
 3. Abra o atalho Mosaico. Na primeira instalação, escolha seu nome de acesso e sua senha; comece sem registros ou com exemplos fictícios.
 4. Baixe e guarde seu código de recuperação.
@@ -24,7 +24,7 @@ A conta principal administra esta instalação e também permite trabalhar como 
 
 ## Atualizar sem perder registros
 
-O instalador atualiza 0.1.0, 0.2.0, 0.2.1, 0.3.0, 0.3.1, 0.4.0, 0.5.0, 0.5.1, 0.6.0 e 0.6.1 ou reinstala 0.7.0. Com anexos de aulas, educação infantil ou gestão, a cópia portátil tem extensão .mosaico e inclui os arquivos originais. Sem anexos, a cópia é JSON. Faça as cópias indicadas em public/guia.html, encerre a janela de execução e execute o novo instalador na mesma conta Windows. Ele guarda uma cópia do banco e do programa anterior. Programa: `%LOCALAPPDATA%\Mosaico\programa`. Dados: `%LOCALAPPDATA%\Mosaico\dados`.
+O instalador atualiza 0.1.0, 0.2.0, 0.2.1, 0.3.0, 0.3.1, 0.4.0, 0.5.0, 0.5.1, 0.6.0, 0.6.1 e 0.7.0 ou reinstala 0.8.0. Com anexos de aulas, educação infantil ou gestão, a cópia portátil tem extensão .mosaico e inclui os arquivos originais. Sem anexos, a cópia é JSON. Faça as cópias indicadas em public/guia.html, encerre a janela de execução e execute o novo instalador na mesma conta Windows. Ele guarda uma cópia do banco e do programa anterior. Programa: `%LOCALAPPDATA%\Mosaico\programa`. Dados: `%LOCALAPPDATA%\Mosaico\dados`.
 
 Entre com seu acesso anterior. Nas instalações até 0.3.0, a conta principal continua sendo **admin**, com a mesma senha e código de recuperação. Não exclua a base nem restaure JSON se seus registros já estiverem presentes após atualizar.
 
@@ -61,12 +61,18 @@ O Mosaico nasceu da experiência de Rodolfo Lobato com a docência na rede públ
 
 ## Contribuir
 
-Use dados fictícios para reproduzir problemas. Ao abrir uma ocorrência, informe a versão, os passos para reproduzir o problema e o resultado observado. Consulte as [orientações para contribuir](CONTRIBUTING.md) e as [alterações da versão 0.7.0](docs/ALTERACOES-0.7.0.md).
+Use dados fictícios para reproduzir problemas. Ao abrir uma ocorrência, informe a versão, os passos para reproduzir o problema e o resultado observado. Consulte as [orientações para contribuir](CONTRIBUTING.md) e as [alterações da versão 0.8.0](docs/ALTERACOES-0.8.0.md).
 
 PDF-Lib, Liberation Sans, JSZip, PDF.js e Node.js conservam as licenças incluídas junto de seus arquivos. A licença do código não torna públicos os registros escolares nem concede direitos sobre marcas.
 
-## Atualização 0.7.0
+## Atualização 0.8.0
+
+Escolha o tipo de uso na instalação e uma função autorizada no login. O botão **Sair** acompanha as telas. A chamada usa duas caixas por linha e o caderno aceita o registro sem janela intermediária.
+
+A administração pode configurar **Ajustes → Assistente IA (OpenClaw)**. A IA é opcional. O instalador separado **INSTALAR_IA_OPCIONAL.cmd** verifica o Node com npm e o Ollama, pede confirmação do comando global e cria um perfil dedicado. Consulte o [guia do Lupi](https://lobato-source.github.io/mosaico-site/guia.html#lupi) antes de ativar. A geração real no Windows ainda requer homologação.
+
+## Recursos da edição anterior
 
 O quadro de notas compartilha as avaliações entre os estudantes da turma. O caderno permite levar uma aula ao celular e conferir os lançamentos de volta à instalação de origem. Há controle da situação da matrícula, assinatura gráfica por conta e novos relatórios. O gerador QR local acompanha a licença em [QR-GENERATOR-LICENSE.txt](app/vendor/QR-GENERATOR-LICENSE.txt).
 
-[Continuidade](docs/Continuidade_Mosaico_0.7.0.md) · [Publicação](docs/GUIA-PUBLICACAO.md) · [Notas da versão](docs/ALTERACOES-0.7.0.md)
+[Continuidade](docs/Continuidade_Mosaico_0.8.0.md) · [Publicação](docs/GUIA-PUBLICACAO.md) · [Notas da versão](docs/ALTERACOES-0.8.0.md)

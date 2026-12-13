@@ -1,3 +1,7 @@
+# Edição atual · 0.8.0
+
+[Continuidade de 13 de dezembro de 2026](Continuidade_Mosaico_0.8.0.md) · [Publicação](GUIA-PUBLICACAO.md)
+
 # Continuidade das atualizações do Mosaico
 
 1. No início de cada atualização, consulte o histórico disponível das conversas da Plataforma Mosaico, o MD mais recente entregue ao mantenedor, as notas do projeto e o estado atual do GitHub e do site. Se uma fonte estiver inacessível, identifique qual faltou. Registre divergências entre o que foi prometido, o que está no código e o que foi publicado.

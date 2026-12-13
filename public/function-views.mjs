@@ -10,7 +10,7 @@ const check=(on)=>on?' checked':'';
 export function entryChoices(session,brand){
  return '<section class="auth"><div class="card stack">'+brand+'<h1>Como deseja entrar?</h1><p>Escolha a função e a escola para esta sessão.</p><div class="stack function-choices">'+
  session.choices.map(c=>'<button class="button function-option" data-action="choose-function" data-profile="'+escape(c.id)+'"><strong>'+escape(c.label)+'</strong><span>'+escape(c.scope)+'</span></button>').join('')+
- '</div><button class="quiet" data-action="logout">Sair da conta</button></div></section>';
+ '</div><button class="quiet entry-exit" data-action="logout" aria-label="Sair da conta"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4H4v16h5M10 12h12M17 7l5 5-5 5"/></svg>Sair</button></div></section>';
 }
 export function functionSwitcher(data){
  return data.choices?.length>1?'<button class="button quiet" data-action="switch-function">Trocar função</button>':'';
